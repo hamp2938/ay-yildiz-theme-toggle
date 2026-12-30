@@ -62,44 +62,105 @@
       // PALETTE: DERİN BORDO (#7C0924 yakut şarabı -> #140107 vinyet)
       // =============================================================
       const THEME = {
-        marbleTop: '#FAF6EF',
-        marbleMid: '#F5F0E8',
-        marbleBot: '#EAE1D3',
-        grooveDayTop: '#E4DBCD',
-        grooveDayBot: '#F3EDE3',
-        nightCenter: '#7C0924',
-        nightMid: '#480415',
-        nightEdge: '#140107',
-        featherMidRgb: [78, 5, 24],
-        featherEdgeRgb: [20, 1, 7],
-        grooveNightTop: '#130107',
-        grooveNightBot: '#420516',
-        grooveNightLipRgb: [236, 134, 168],
-        grooveNightInnerGlowRgb: [172, 22, 66],
-        domeNightMidRgb: [246, 238, 242],
-        crescentBounceRgb: [224, 196, 208],
-        crescentWallTopRgb: [242, 218, 228],
-        crescentWallMidRgb: [172, 118, 142],
-        crescentWallBotRgb: [86, 18, 42],
-        castNightRgb: [14, 0, 5],
-        starWallColor: '#D4AEC0',
-        streakOuterRgb: [248, 188, 208],
-        streakCoreRgb: [255, 238, 244],
-        starTintA: '255, 246, 250',
-        starTintB: '248, 204, 218',
-        starTintC: '253, 216, 166',
+        "marbleTop": "#FAF6EF",
+        "marbleMid": "#F5F0E8",
+        "marbleBot": "#EAE1D3",
+        "grooveDayTop": "#E4DBCD",
+        "grooveDayBot": "#F3EDE3",
+        "nightCenter": "#7C0924",
+        "nightMid": "#480415",
+        "nightEdge": "#140107",
+        "featherMidRgb": [
+          78,
+          5,
+          24
+        ],
+        "featherEdgeRgb": [
+          20,
+          1,
+          7
+        ],
+        "grooveNightTop": "#130107",
+        "grooveNightBot": "#420516",
+        "grooveNightLipRgb": [
+          236,
+          134,
+          168
+        ],
+        "grooveNightInnerGlowRgb": [
+          172,
+          22,
+          66
+        ],
+        "domeNightMidRgb": [
+          246,
+          238,
+          242
+        ],
+        "crescentBounceRgb": [
+          224,
+          196,
+          208
+        ],
+        "crescentWallTopRgb": [
+          242,
+          218,
+          228
+        ],
+        "crescentWallMidRgb": [
+          172,
+          118,
+          142
+        ],
+        "crescentWallBotRgb": [
+          86,
+          18,
+          42
+        ],
+        "castNightRgb": [
+          14,
+          0,
+          5
+        ],
+        "cavityShadowRgb": [
+          12,
+          0,
+          4
+        ],
+        "starWallColor": "#D4AEC0",
+        "starFacetBaseRgb": [
+          238,
+          234,
+          238
+        ],
+        "streakOuterRgb": [
+          248,
+          188,
+          208
+        ],
+        "streakCoreRgb": [
+          255,
+          238,
+          244
+        ],
+        "starTintA": "255, 246, 250",
+        "starTintB": "248, 204, 218",
+        "starTintC": "253, 216, 166"
       };
 
       const canvas = document.getElementById('stage-canvas');
       const ctx = canvas.getContext('2d', { alpha: false });
       const hitbox = document.getElementById('toggle-hitbox');
 
+      // 4 crisp HiDPI offscreen buffers: unified orb face, 3D rim, cast shadow, and live wavy void mask
       const orbBuf = document.createElement('canvas');
       const orbCtx = orbBuf.getContext('2d');
       const rimBuf = document.createElement('canvas');
       const rimCtx = rimBuf.getContext('2d');
       const shdBuf = document.createElement('canvas');
       const shdCtx = shdBuf.getContext('2d');
+      const maskBuf = document.createElement('canvas');
+      const maskCtx = maskBuf.getContext('2d');
       const BUF_CSS = 188;
 
       const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -209,8 +270,8 @@
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
 
-        orbBuf.width = rimBuf.width = shdBuf.width = Math.round(BUF_CSS * dpr);
-        orbBuf.height = rimBuf.height = shdBuf.height = Math.round(BUF_CSS * dpr);
+        orbBuf.width = rimBuf.width = shdBuf.width = maskBuf.width = Math.round(BUF_CSS * dpr);
+        orbBuf.height = rimBuf.height = shdBuf.height = maskBuf.height = Math.round(BUF_CSS * dpr);
 
         cx = W * 0.5;
         cy = H * 0.5;
@@ -230,15 +291,24 @@
       let animT = 0;
       let clockSec = 0;
 
-      const DUR_TO_NIGHT = 1.22;
-      const DUR_TO_DAY   = 1.16;
+      const DUR_TO_NIGHT = 1.28;
+      const DUR_TO_DAY   = 1.24;
 
       let orbX = 0;
       let orbStartX = 0;
       let orbRadius = DAY_ORB_R;
       let orbStartRadius = DAY_ORB_R;
-      let eclipseAmt = 0;
-      let eclipseStart = 0;
+
+      // Single unified fullness scalar (1 = full 3D Sun, 0 = Law 2893 3D Turkish Crescent)
+      let orbFill = 1;
+      let orbStartFill = 1;
+
+      // Opposite-semicircle 180° rolling Crescent angle (completes full 360° cycle):
+      //   Night -> Day: 0 -> +Math.PI/2 -> +Math.PI (body sweeps TOP, mouth sweeps BOTTOM)
+      //   Day -> Night: -Math.PI -> -Math.PI/2 -> 0 (body sweeps BOTTOM, mouth sweeps TOP)
+      let crescentRot = -Math.PI;
+      let crescentStartRot = -Math.PI;
+
       let skyDark = 0;
       let skyStart = 0;
       let starSolid = 0;
@@ -266,7 +336,7 @@
           bloom: 1,
           startBloom: 1,
           detachDelay: (i % 4) * 0.020 + (isPrimary ? 0 : 0.016),
-          rebloomDelay: 0.50 + (i / PETAL_COUNT) * 0.28,
+          rebloomDelay: 0.58 + (i / PETAL_COUNT) * 0.28,
         };
       });
 
@@ -283,6 +353,15 @@
         orbitR: 28,
         orbitTh: STAR_ANGLES[k],
         alpha: 0,
+      }));
+
+      const STREAM_COUNT = 9;
+      const fluidStreams = Array.from({ length: STREAM_COUNT }, (_, i) => ({
+        i,
+        spread: ((i / (STREAM_COUNT - 1)) - 0.5) * 1.18,
+        phase: (i * 1.43) % (Math.PI * 2),
+        reach: 30 + (i % 3) * 14,
+        curl: (i % 2 === 0 ? 1 : -1) * (0.55 + (i % 3) * 0.24),
       }));
 
       const COLS = 11;
@@ -347,6 +426,8 @@
           startAlpha: 0,
           alpha: 0,
           inFlight: false,
+          spawnedFromSun: false,
+          spawnLocalAngle: 0,
           sprite,
           size,
           accent: isAccent,
@@ -373,6 +454,14 @@
         }));
       }
 
+      function getCrescentBayCenter() {
+        const R = orbRadius * scaleUI;
+        return {
+          x: orbX + Math.cos(crescentRot) * R * 0.28,
+          y: cy + Math.sin(crescentRot) * R * 0.28,
+        };
+      }
+
       function startDayToNight() {
         mode = 'toNight';
         animT = 0;
@@ -380,7 +469,10 @@
 
         orbStartX = orbX;
         orbStartRadius = orbRadius;
-        eclipseStart = eclipseAmt;
+        orbStartFill = orbFill;
+        if (orbFill > 0.96) crescentRot = -Math.PI;
+        else if (crescentRot > Math.PI * 0.65) crescentRot -= Math.PI * 2;
+        crescentStartRot = crescentRot;
         skyStart = skyDark;
         starStart = starSolid;
         starPulse = 0;
@@ -406,8 +498,10 @@
         for (let k = 0; k < 5; k++) {
           const h = heroShards[k];
           const a = h.vertexAngle;
-          h.sx = orbX + Math.cos(a) * 30 * scaleUI;
-          h.sy = cy + Math.sin(a) * 30 * scaleUI;
+          const mouthOffset = ((k - 2) / 2) * 0.72;
+          const spawnAng = crescentRot + mouthOffset;
+          h.sx = orbX + Math.cos(spawnAng) * 26 * scaleUI;
+          h.sy = cy + Math.sin(spawnAng) * 26 * scaleUI;
           const flingDist = (132 + (k % 2) * 34) * scaleUI;
           const flingAngle = a + 0.58;
           h.peakX = starRestX + Math.cos(flingAngle) * flingDist;
@@ -424,14 +518,16 @@
         for (let i = 0; i < FIREFLY_COUNT; i++) {
           const f = fireflies[i];
           const fresh = f.alpha < 0.05 && !f.inFlight;
-          f.delay = 0.04 + (i % 10) * 0.018;
-          f.flightDur = 0.78 + (i % 5) * 0.035;
+          f.delay = 0.08 + (i / FIREFLY_COUNT) * 0.30;
+          f.flightDur = 0.74 + (i % 5) * 0.032;
 
           if (fresh) {
-            const a = (i / FIREFLY_COUNT) * Math.PI * 2 + Math.random() * 0.4;
-            const r = (22 + Math.random() * 28) * scaleUI;
-            f.sx = orbX + Math.cos(a) * r;
-            f.sy = cy + Math.sin(a) * r;
+            f.spawnedFromSun = true;
+            f.spawnLocalAngle = ((i % 13) / 12 - 0.5) * 1.50;
+            const ang = crescentRot + f.spawnLocalAngle;
+            const r = (18 + (i % 5) * 5) * scaleUI;
+            f.sx = orbX + Math.cos(ang) * r;
+            f.sy = cy + Math.sin(ang) * r;
             f.x = f.sx;
             f.y = f.sy;
             f.vx = 0;
@@ -439,6 +535,7 @@
             f.startAlpha = 0;
             f.trail.length = 0;
           } else {
+            f.spawnedFromSun = false;
             f.sx = f.x;
             f.sy = f.y;
             f.startAlpha = f.alpha;
@@ -458,9 +555,9 @@
           const endVx = flow.vx + Math.cos(f.heading) * f.personalSpeed;
           const endVy = flow.vy + Math.sin(f.heading) * f.personalSpeed;
 
-          const curveAmp = Math.min(len * 0.38, 72 * scaleUI);
-          f.m0x = dx * 1.25 + nx * side * curveAmp;
-          f.m0y = dy * 1.25 + ny * side * curveAmp;
+          const curveAmp = Math.min(len * 0.42, 82 * scaleUI);
+          f.m0x = dx * 1.28 + nx * side * curveAmp;
+          f.m0y = dy * 1.28 + ny * side * curveAmp;
           f.m1x = endVx * f.flightDur;
           f.m1y = endVy * f.flightDur;
           f.inFlight = true;
@@ -475,7 +572,9 @@
 
         orbStartX = orbX;
         orbStartRadius = orbRadius;
-        eclipseStart = eclipseAmt;
+        orbStartFill = orbFill;
+        if (crescentRot < -Math.PI * 0.65) crescentRot += Math.PI * 2;
+        crescentStartRot = crescentRot;
         skyStart = skyDark;
         starStart = starSolid;
         starPulse = 0;
@@ -488,6 +587,7 @@
           p.alpha = 1;
         }
 
+        const bay = getCrescentBayCenter();
         for (let k = 0; k < 5; k++) {
           const h = heroShards[k];
           if (!wasFormingStar) {
@@ -495,8 +595,8 @@
             h.x = starRestX + Math.cos(a) * 19 * scaleUI;
             h.y = cy + Math.sin(a) * 19 * scaleUI;
           }
-          h.orbitR = Math.max(14 * scaleUI, Math.hypot(h.x - orbX, h.y - cy));
-          h.orbitTh = Math.atan2(h.y - cy, h.x - orbX);
+          h.orbitR = Math.max(14 * scaleUI, Math.hypot(h.x - bay.x, h.y - bay.y));
+          h.orbitTh = Math.atan2(h.y - bay.y, h.x - bay.x);
           h.trail.length = 0;
           h.alpha = 1;
         }
@@ -504,17 +604,18 @@
         const maxDiag = Math.hypot(W, H) || 700;
         for (let i = 0; i < FIREFLY_COUNT; i++) {
           const f = fireflies[i];
-          const dx = f.x - orbX;
-          const dy = f.y - cy;
+          const dx = f.x - bay.x;
+          const dy = f.y - bay.y;
           f.r0 = Math.hypot(dx, dy);
           f.th0 = Math.atan2(dy, dx);
           const rNorm = clamp(f.r0 / (maxDiag * 0.62), 0, 1);
           f.delay = (1 - rNorm) * 0.08;
-          f.flightDur = 0.52 + rNorm * 0.14;
-          f.swirlTurn = Math.PI * (1.18 + rNorm * 0.68);
+          f.flightDur = 0.56 + rNorm * 0.16;
+          f.swirlTurn = Math.PI * (1.22 + rNorm * 0.68);
           f.startAlpha = Math.max(f.alpha, 0.72);
           f.trail.length = 0;
           f.inFlight = true;
+          f.spawnedFromSun = false;
         }
       }
 
@@ -576,7 +677,7 @@
           paintNight();
         } else if (mode === 'toNight') {
           paintNight();
-          const uClose = smoothstep(0.08, 0.88, animT);
+          const uClose = smoothstep(0.08, 0.90, animT);
           const dayRad = Math.max(0, (1 - uClose) * farR);
           const fadeOut = 1 - smoothstep(0.84, 1.0, uClose);
           if (dayRad > 1 && fadeOut > 0.01) {
@@ -603,7 +704,7 @@
           }
         } else if (mode === 'toDay') {
           paintNight();
-          const uOpen = smoothstep(0.46, 1.10, animT);
+          const uOpen = smoothstep(0.52, 1.18, animT);
           const openRad = easeOutCubic(uOpen) * farR * 1.08;
           if (openRad > 1) {
             ctx.save();
@@ -694,7 +795,7 @@
         ctx.beginPath();
         ctx.rect(gx - 90, gy - 90, pillW + 180, pillH + 180);
         pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
-        ctx.shadowColor = rgbaLerp([118, 98, 76], THEME.castNightRgb, d, lerp(0.46, 0.90, d));
+        ctx.shadowColor = rgbaLerp([118, 98, 76], THEME.cavityShadowRgb, d, lerp(0.46, 0.90, d));
         ctx.shadowBlur = 20 * scaleUI * dpr;
         ctx.shadowOffsetX = (5 - smoothPtrX * 2) * scaleUI * dpr;
         ctx.shadowOffsetY = (10.5 - smoothPtrY * 2) * scaleUI * dpr;
@@ -706,7 +807,7 @@
         ctx.beginPath();
         ctx.rect(gx - 70, gy - 70, pillW + 140, pillH + 140);
         pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
-        ctx.shadowColor = rgbaLerp([96, 78, 58], THEME.castNightRgb, d, lerp(0.30, 0.74, d));
+        ctx.shadowColor = rgbaLerp([96, 78, 58], THEME.cavityShadowRgb, d, lerp(0.30, 0.74, d));
         ctx.shadowBlur = 7 * scaleUI * dpr;
         ctx.shadowOffsetX = 2 * scaleUI * dpr;
         ctx.shadowOffsetY = 4 * scaleUI * dpr;
@@ -826,16 +927,116 @@
         }
       }
 
+      // Compute organic liquid meniscus curve inside the rotating Crescent bay
+      function buildMeniscusPoints(R, fill, isFilling) {
+        const xFront = lerp(-R * 0.62, R * 1.08, fill);
+        const waveEnv = Math.sin(clamp(fill, 0, 1) * Math.PI);
+        const waveAmp = 3.8 * scaleUI * waveEnv;
+        const dirSign = isFilling ? 1 : -1;
+        const steps = 28;
+        const yTop = -R * 1.06;
+        const yBot = R * 1.06;
+        const pts = [];
+        for (let s = 0; s <= steps; s++) {
+          const y = lerp(yTop, yBot, s / steps);
+          const yNorm = y / R;
+          const bowl = (yNorm * yNorm) * 11.5 * scaleUI * waveEnv;
+          const w1 = Math.sin(y * 0.13 + clockSec * 12.5 * dirSign) * waveAmp;
+          const w2 = Math.cos(y * 0.23 - clockSec * 8.2 * dirSign) * (waveAmp * 0.45);
+          pts.push([xFront + bowl + w1 + w2, y]);
+        }
+        return { pts, xFront, waveEnv, yTop, yBot };
+      }
+
+      // Unified empty-void mask: circle(R*0.25, 0, rCut) ∩ (x >= waveX(y))
+      function buildUnifiedVoidMask(R, rCut, rot, meniscus) {
+        const bm = BUF_CSS * 0.5;
+        maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        maskCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
+
+        maskCtx.save();
+        maskCtx.translate(bm, bm);
+        maskCtx.rotate(rot);
+
+        maskCtx.beginPath();
+        maskCtx.arc(R * 0.25, 0, rCut, 0, Math.PI * 2);
+        maskCtx.clip();
+
+        const { pts, yTop, yBot } = meniscus;
+        maskCtx.beginPath();
+        maskCtx.moveTo(R * 1.5, yTop);
+        maskCtx.lineTo(pts[0][0], pts[0][1]);
+        for (let s = 1; s < pts.length; s++) maskCtx.lineTo(pts[s][0], pts[s][1]);
+        maskCtx.lineTo(R * 1.5, yBot);
+        maskCtx.closePath();
+        maskCtx.fillStyle = '#000000';
+        maskCtx.fill();
+
+        maskCtx.restore();
+      }
+
+      // Soft curved luminous wisps gently bridging meniscus <-> star streams
+      function drawFluidTendrils(meniscus, fill) {
+        const { xFront, waveEnv } = meniscus;
+        if (waveEnv <= 0.04) return;
+
+        const R = orbRadius * scaleUI;
+        const isFilling = mode === 'toDay';
+        const cosR = Math.cos(crescentRot);
+        const sinR = Math.sin(crescentRot);
+        const tx = -sinR;
+        const ty = cosR;
+        const anchorX = clamp(xFront, -R * 0.45, R * 0.85);
+        const warmBlend = clamp(fill, 0, 1);
+
+        ctx.save();
+        for (let i = 0; i < STREAM_COUNT; i++) {
+          const st = fluidStreams[i];
+          const yOff = st.spread * R * 0.44;
+          const ax = orbX + cosR * anchorX + tx * yOff;
+          const ay = cy + sinR * anchorX + ty * yOff;
+
+          const reach = (st.reach + 16 * Math.sin(clockSec * 4.5 + st.phase)) * scaleUI * (0.35 + 0.65 * waveEnv);
+          const outAng = crescentRot + st.spread * 0.55 + (isFilling ? 0.52 : -0.40) * st.curl;
+          const bx = ax + Math.cos(outAng) * reach;
+          const by = ay + Math.sin(outAng) * reach;
+
+          const midAng = outAng + (isFilling ? 0.80 : -0.60) * st.curl;
+          const cpx = ax + Math.cos(midAng) * (reach * 0.56);
+          const cpy = ay + Math.sin(midAng) * (reach * 0.56);
+
+          const lg = ctx.createLinearGradient(ax, ay, bx, by);
+          lg.addColorStop(0, rgbaLerp(THEME.streakCoreRgb, [255, 252, 238], warmBlend, 0.56 * waveEnv));
+          lg.addColorStop(0.45, rgbaLerp(THEME.streakOuterRgb, [255, 232, 166], warmBlend, 0.32 * waveEnv));
+          lg.addColorStop(1, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0));
+
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.quadraticCurveTo(cpx, cpy, bx, by);
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = 1.25 * scaleUI;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Unified 3D Sun <-> Liquid Meniscus <-> 180° Rotating Turkish Crescent
       function drawEclipsed3DOrb() {
         const R = orbRadius * scaleUI;
-        const e = clamp(eclipseAmt, 0, 1);
+        const fill = clamp(orbFill, 0, 1);
+        const e = 1 - fill;
         const bm = BUF_CSS * 0.5;
-
         const rCut = R * 0.80;
-        const cutEased = easeInOutCubic(e);
-        const cutX = bm + lerp(R * 1.94, R * 0.25, cutEased);
-        const cutY = bm + lerp(-R * 0.20, 0, cutEased);
+        const isFilling = mode === 'toDay';
+        const meniscus = buildMeniscusPoints(R, fill, isFilling);
+        const hasVoid = fill < 0.996;
 
+        if (hasVoid) {
+          buildUnifiedVoidMask(R, rCut, crescentRot, meniscus);
+        }
+
+        // --- A) Unified 3D Domed Porcelain Sun/Moon Face into orbBuf ---
         orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         orbCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
 
@@ -852,8 +1053,8 @@
         orbCtx.arc(bm, bm, R, 0, Math.PI * 2);
         orbCtx.fill();
 
-        if (e < 0.75) {
-          const ringA = (1 - smoothstep(0.05, 0.75, e)) * 0.48;
+        if (e < 0.72) {
+          const ringA = (1 - smoothstep(0.05, 0.72, e)) * 0.48;
           orbCtx.strokeStyle = `rgba(218, 174, 92, ${ringA.toFixed(3)})`;
           orbCtx.lineWidth = 1.15 * scaleUI;
           orbCtx.beginPath();
@@ -867,16 +1068,59 @@
         orbCtx.arc(bm, bm, R - 1.1 * scaleUI, Math.PI * 0.88, Math.PI * 1.68);
         orbCtx.stroke();
 
-        if (e > 0.004) {
+        if (hasVoid) {
           orbCtx.save();
           orbCtx.globalCompositeOperation = 'destination-out';
-          orbCtx.fillStyle = '#000';
-          orbCtx.beginPath();
-          orbCtx.arc(cutX, cutY, rCut, 0, Math.PI * 2);
-          orbCtx.fill();
+          orbCtx.drawImage(maskBuf, 0, 0, BUF_CSS, BUF_CSS);
           orbCtx.restore();
         }
 
+        // Luminous light permeation directly into the Moon's own porcelain body (source-atop!)
+        const { pts, xFront, waveEnv } = meniscus;
+        if (waveEnv > 0.015) {
+          orbCtx.save();
+          orbCtx.globalCompositeOperation = 'source-atop';
+          orbCtx.translate(bm, bm);
+          orbCtx.rotate(crescentRot);
+
+          const mx = clamp(xFront, -R * 0.55, R * 0.95);
+          const wash = orbCtx.createRadialGradient(mx, 0, R * 0.04, mx - R * 0.25, 0, R * 1.48);
+          wash.addColorStop(0, rgbaLerp(THEME.streakCoreRgb, [255, 252, 232], fill, 0.72 * waveEnv));
+          wash.addColorStop(0.38, rgbaLerp(THEME.streakOuterRgb, [255, 234, 168], fill, 0.40 * waveEnv));
+          wash.addColorStop(0.76, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], fill, 0.16 * waveEnv));
+          wash.addColorStop(1, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], fill, 0));
+          orbCtx.fillStyle = wash;
+          orbCtx.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
+
+          const dirSign = isFilling ? 1 : -1;
+          const swirlBase = clockSec * 5.2 * dirSign;
+          for (let k = 0; k < 3; k++) {
+            const a0 = swirlBase + (k * Math.PI * 2) / 3;
+            const sr = R * (0.34 + k * 0.16);
+            orbCtx.strokeStyle = rgbaLerp(THEME.streakCoreRgb, [255, 248, 218], fill, 0.34 * waveEnv);
+            orbCtx.lineWidth = 1.6 * scaleUI;
+            orbCtx.lineCap = 'round';
+            orbCtx.beginPath();
+            orbCtx.arc(mx * 0.35, 0, sr, a0, a0 + Math.PI * 0.72);
+            orbCtx.stroke();
+          }
+
+          orbCtx.beginPath();
+          orbCtx.moveTo(pts[0][0], pts[0][1]);
+          for (let s = 1; s < pts.length; s++) orbCtx.lineTo(pts[s][0], pts[s][1]);
+          orbCtx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [255, 224, 132], fill, 0.52 * waveEnv);
+          orbCtx.lineWidth = 6.5 * scaleUI;
+          orbCtx.lineCap = 'round';
+          orbCtx.stroke();
+
+          orbCtx.strokeStyle = `rgba(255, 255, 255, ${(0.92 * waveEnv).toFixed(3)})`;
+          orbCtx.lineWidth = 2.0 * scaleUI;
+          orbCtx.stroke();
+
+          orbCtx.restore();
+        }
+
+        // --- B) Unified 3D Extruded Ceramic Thickness Rim into rimBuf ---
         rimCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         rimCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
         const rimG = rimCtx.createLinearGradient(bm - R, bm - R, bm + R, bm + R);
@@ -887,29 +1131,24 @@
         rimCtx.beginPath();
         rimCtx.arc(bm, bm, R, 0, Math.PI * 2);
         rimCtx.fill();
-        if (e > 0.004) {
+        if (hasVoid) {
           rimCtx.save();
           rimCtx.globalCompositeOperation = 'destination-out';
-          rimCtx.fillStyle = '#000';
-          rimCtx.beginPath();
-          rimCtx.arc(cutX, cutY, rCut, 0, Math.PI * 2);
-          rimCtx.fill();
+          rimCtx.drawImage(maskBuf, 0, 0, BUF_CSS, BUF_CSS);
           rimCtx.restore();
         }
 
+        // --- C) Unified Inset Physical Cast Shadow into shdBuf ---
         shdCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         shdCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
         shdCtx.fillStyle = rgbaLerp([212, 188, 146], THEME.crescentWallBotRgb, e);
         shdCtx.beginPath();
         shdCtx.arc(bm, bm, Math.max(1, R - 1.3 * scaleUI), 0, Math.PI * 2);
         shdCtx.fill();
-        if (e > 0.004) {
+        if (hasVoid) {
           shdCtx.save();
           shdCtx.globalCompositeOperation = 'destination-out';
-          shdCtx.fillStyle = '#000';
-          shdCtx.beginPath();
-          shdCtx.arc(cutX, cutY, rCut + 1.3 * scaleUI, 0, Math.PI * 2);
-          shdCtx.fill();
+          shdCtx.drawImage(maskBuf, 0, 0, BUF_CSS, BUF_CSS);
           shdCtx.restore();
         }
 
@@ -930,10 +1169,13 @@
         ctx.drawImage(rimBuf, drawX + 1.5 * scaleUI, drawY + 2.4 * scaleUI, BUF_CSS, BUF_CSS);
 
         ctx.save();
-        ctx.shadowColor = rgbaLerp([255, 224, 140], [255, 255, 255], e, lerp(0.60, 0.74, e));
-        ctx.shadowBlur = lerp(16, 14, e) * scaleUI * dpr;
+        const haloBoost = 0.14 * waveEnv;
+        ctx.shadowColor = rgbaLerp([255, 224, 140], [255, 255, 255], e * (1 - waveEnv * 0.5), lerp(0.60, 0.74, e) + haloBoost);
+        ctx.shadowBlur = (lerp(16, 14, e) + 4 * waveEnv) * scaleUI * dpr;
         ctx.drawImage(orbBuf, drawX, drawY, BUF_CSS, BUF_CSS);
         ctx.restore();
+
+        drawFluidTendrils(meniscus, fill);
 
         if (absorbPulse > 0.01) {
           ctx.save();
@@ -1006,6 +1248,7 @@
 
         const lx = -0.5, ly = -0.68, lz = 0.54;
         const apexZ = R * 0.34;
+        const fb = THEME.starFacetBaseRgb;
         const drawFacet = (p1, p2) => {
           const ux = p1[0] - x, uy = p1[1] - y, uz = -apexZ;
           const vx = p2[0] - x, vy = p2[1] - y, vz = -apexZ;
@@ -1016,9 +1259,9 @@
           const len = Math.hypot(nx, ny, nz) || 1;
           const ndotl = clamp((nx * lx + ny * ly + nz * lz) / len, 0, 1);
           const shade = 0.48 + 0.52 * ndotl;
-          const rC = Math.round(lerp(238, 255, shade));
-          const gC = Math.round(lerp(234, 255, shade));
-          const bC = Math.round(lerp(238, 255, shade));
+          const rC = Math.round(lerp(fb[0], 255, shade));
+          const gC = Math.round(lerp(fb[1], 255, shade));
+          const bC = Math.round(lerp(fb[2], 255, shade));
 
           ctx.beginPath();
           ctx.moveTo(x, y);
@@ -1054,8 +1297,7 @@
       }
 
       function drawHeroShards() {
-        const warmShift = mode === 'toDay' ? smoothstep(0.30, 0.62, animT) : 0;
-
+        const warmBlend = clamp(orbFill, 0, 1);
         for (let k = 0; k < 5; k++) {
           const h = heroShards[k];
           if (h.alpha <= 0.02) continue;
@@ -1064,13 +1306,13 @@
             const first = h.trail[0];
             const last = h.trail[h.trail.length - 1];
             const lg = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
-            lg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, 0));
-            lg.addColorStop(0.55, rgbaLerp(THEME.streakCoreRgb, [255, 240, 198], warmShift, 0.66 * h.alpha));
+            lg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0));
+            lg.addColorStop(0.55, rgbaLerp(THEME.streakCoreRgb, [255, 240, 198], warmBlend, 0.66 * h.alpha));
             lg.addColorStop(1, `rgba(255, 255, 255, ${(0.98 * h.alpha).toFixed(3)})`);
 
             ctx.save();
             strokeSmoothTrail(h.trail);
-            ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, 0.30 * h.alpha);
+            ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0.30 * h.alpha);
             ctx.lineWidth = 4.6 * scaleUI;
             ctx.lineCap = 'round';
             ctx.stroke();
@@ -1152,7 +1394,8 @@
 
         if (mode === 'day') return;
 
-        const warmShift = mode === 'toDay' ? smoothstep(0.32, 0.70, animT) : 0;
+        const bay = getCrescentBayCenter();
+        const warmBlend = clamp(orbFill, 0, 1);
         const { ox, oy } = getOverscan();
         const wrapW = W + ox * 2;
         const wrapH = H + oy * 2;
@@ -1168,6 +1411,16 @@
           );
 
           if (mode === 'toNight' && f.inFlight) {
+            if (f.spawnedFromSun && animT < f.delay) {
+              const ang = crescentRot + f.spawnLocalAngle;
+              const R = orbRadius * scaleUI;
+              f.sx = orbX + Math.cos(ang) * R * 0.56;
+              f.sy = cy + Math.sin(ang) * R * 0.56;
+              f.x = f.sx;
+              f.y = f.sy;
+              f.alpha = 0;
+              continue;
+            }
             const u = clamp((animT - f.delay) / f.flightDur, 0, 1);
             const u2 = u * u, u3 = u2 * u;
             const h00 = 2 * u3 - 3 * u2 + 1;
@@ -1185,9 +1438,9 @@
             f.vy = (dh00 * f.sy + dh10 * f.m0y + dh01 * f.ty + dh11 * f.m1y) / f.flightDur;
 
             f.trail.push({ x: f.x, y: f.y });
-            if (f.trail.length > 5) f.trail.shift();
+            if (f.trail.length > 9) f.trail.shift();
 
-            f.alpha = lerp(f.startAlpha, twinkle, smoothstep(0, 0.16, u));
+            f.alpha = lerp(f.startAlpha, twinkle, smoothstep(0, 0.14, u));
             if (u >= 1) {
               f.inFlight = false;
               f.trail.length = 0;
@@ -1198,13 +1451,13 @@
             const r = f.r0 * Math.pow(1 - eu, 1.32);
             const th = f.th0 + f.swirlTurn * Math.pow(u, 1.24);
 
-            f.x = orbX + Math.cos(th) * r;
-            f.y = cy + Math.sin(th) * r;
+            f.x = bay.x + Math.cos(th) * r;
+            f.y = bay.y + Math.sin(th) * r;
 
             f.trail.push({ x: f.x, y: f.y });
             if (f.trail.length > 16) f.trail.shift();
 
-            const vanish = 1 - smoothstep(0.84, 1.0, u);
+            const vanish = 1 - smoothstep(0.86, 1.0, u);
             f.alpha = f.startAlpha * vanish;
             if (u >= 1) {
               f.alpha = 0;
@@ -1234,24 +1487,23 @@
             const distSq = (last.x - first.x) ** 2 + (last.y - first.y) ** 2;
             if (distSq > 6) {
               const tg = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
-              tg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, 0));
+              tg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0));
               tg.addColorStop(0.55, f.accent
-                ? rgbaLerp(THEME.streakOuterRgb, [253, 218, 138], warmShift, f.alpha * (mode === 'toDay' ? 0.56 : 0.34))
-                : rgbaLerp(THEME.streakCoreRgb, [255, 248, 232], warmShift, f.alpha * (mode === 'toDay' ? 0.58 : 0.36)));
+                ? rgbaLerp(THEME.streakOuterRgb, [253, 218, 138], warmBlend, f.alpha * (mode === 'toDay' ? 0.58 : 0.48))
+                : rgbaLerp(THEME.streakCoreRgb, [255, 248, 232], warmBlend, f.alpha * (mode === 'toDay' ? 0.60 : 0.50)));
               tg.addColorStop(1, f.accent
-                ? rgbaLerp(THEME.streakCoreRgb, [255, 236, 178], warmShift, f.alpha * (mode === 'toDay' ? 0.94 : 0.68))
-                : `rgba(255, 255, 255, ${(f.alpha * (mode === 'toDay' ? 0.96 : 0.70)).toFixed(3)})`);
+                ? rgbaLerp(THEME.streakCoreRgb, [255, 236, 178], warmBlend, f.alpha * (mode === 'toDay' ? 0.94 : 0.84))
+                : `rgba(255, 255, 255, ${(f.alpha * (mode === 'toDay' ? 0.96 : 0.86)).toFixed(3)})`);
 
               ctx.save();
               strokeSmoothTrail(f.trail);
               ctx.lineCap = 'round';
-              if (mode === 'toDay') {
-                ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, f.alpha * 0.22);
-                ctx.lineWidth = 3.8 * scaleUI;
-                ctx.stroke();
-              }
+              ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, f.alpha * (mode === 'toDay' ? 0.22 : 0.16));
+              ctx.lineWidth = (mode === 'toDay' ? 3.8 : 2.8) * scaleUI;
+              ctx.stroke();
+
               ctx.strokeStyle = tg;
-              ctx.lineWidth = (mode === 'toDay' ? 1.85 : 1.15) * scaleUI;
+              ctx.lineWidth = (mode === 'toDay' ? 1.85 : 1.45) * scaleUI;
               ctx.stroke();
               ctx.restore();
             }
@@ -1279,7 +1531,8 @@
         if (mode === 'day') {
           orbX = rightX;
           orbRadius = DAY_ORB_R;
-          eclipseAmt = 0;
+          orbFill = 1;
+          crescentRot = -Math.PI;
           skyDark = 0;
           starSolid = 0;
           starPulse = 0;
@@ -1293,7 +1546,8 @@
         } else if (mode === 'night') {
           orbX = leftX;
           orbRadius = NIGHT_ORB_R;
-          eclipseAmt = 1;
+          orbFill = 0;
+          crescentRot = 0;
           skyDark = 1;
           starSolid = 1;
           starPulse = Math.max(0, starPulse - dt * 2.4);
@@ -1302,16 +1556,19 @@
         } else if (mode === 'toNight') {
           animT += dt;
 
-          const uMove = easeInOutCubic(clamp((animT - 0.03) / 0.82, 0, 1));
+          const uMove = easeInOutCubic(clamp((animT - 0.03) / 0.87, 0, 1));
           orbX = lerp(orbStartX, leftX, uMove);
           orbRadius = lerp(orbStartRadius, NIGHT_ORB_R, uMove);
 
           rosetteRot += dt * (1.85 * (1 - smoothstep(0, 0.35, animT)));
 
-          const uEcl = clamp((animT - 0.25) / 0.60, 0, 1);
-          eclipseAmt = lerp(eclipseStart, 1, easeInOutCubic(uEcl));
+          const uDrain = clamp((animT - 0.09) / 0.51, 0, 1);
+          orbFill = lerp(orbStartFill, 0, easeInOutCubic(uDrain));
 
-          skyDark = lerp(skyStart, 1, smoothstep(0.10, 0.88, animT));
+          const uSpin = clamp((animT - 0.22) / 0.68, 0, 1);
+          crescentRot = lerp(crescentStartRot, 0, easeInOutCubic(uSpin));
+
+          skyDark = lerp(skyStart, 1, smoothstep(0.10, 0.90, animT));
 
           for (let i = 0; i < PETAL_COUNT; i++) {
             const p = petals[i];
@@ -1344,13 +1601,13 @@
 
           for (let k = 0; k < 5; k++) {
             const h = heroShards[k];
-            if (animT < 0.68) {
-              const u1 = easeOutCubic(clamp(animT / 0.68, 0, 1));
+            if (animT < 0.70) {
+              const u1 = easeOutCubic(clamp((animT - 0.08) / 0.62, 0, 1));
               h.x = lerp(h.sx, h.peakX, u1);
               h.y = lerp(h.sy, h.peakY, u1);
-              h.alpha = smoothstep(0, 0.10, animT);
-            } else if (animT <= 1.06) {
-              const u2 = easeInOutCubic(clamp((animT - 0.68) / 0.38, 0, 1));
+              h.alpha = smoothstep(0.08, 0.18, animT);
+            } else if (animT <= 1.10) {
+              const u2 = easeInOutCubic(clamp((animT - 0.70) / 0.40, 0, 1));
               const inv = 1 - u2;
               const destX = starRestX + Math.cos(h.vertexAngle) * 10 * scaleUI * (1 - u2);
               const destY = cy + Math.sin(h.vertexAngle) * 10 * scaleUI * (1 - u2);
@@ -1362,12 +1619,12 @@
             }
             if (h.alpha > 0.02) {
               h.trail.push({ x: h.x, y: h.y });
-              if (h.trail.length > 10) h.trail.shift();
+              if (h.trail.length > 11) h.trail.shift();
             }
           }
 
-          if (animT >= 1.01) {
-            const uLock = clamp((animT - 1.01) / 0.17, 0, 1);
+          if (animT >= 1.05) {
+            const uLock = clamp((animT - 1.05) / 0.19, 0, 1);
             starSolid = smoothstep(0, 0.28, uLock);
             starPulse = Math.pow(1 - uLock, 1.6);
           } else {
@@ -1379,28 +1636,33 @@
             mode = 'night';
             orbX = leftX;
             orbRadius = NIGHT_ORB_R;
-            eclipseAmt = 1;
+            orbFill = 0;
+            crescentRot = 0;
             skyDark = 1;
             starSolid = 1;
           }
         } else if (mode === 'toDay') {
           animT += dt;
 
-          const uMove = easeInOutCubic(clamp((animT - 0.04) / 0.72, 0, 1));
+          const uMove = easeInOutCubic(clamp((animT - 0.04) / 0.76, 0, 1));
           orbX = lerp(orbStartX, rightX, uMove);
           orbRadius = lerp(orbStartRadius, DAY_ORB_R, uMove);
-          rosetteRot += dt * (0.48 * (1 - smoothstep(0.45, 1.12, animT)) + 0.06);
+          rosetteRot += dt * (0.48 * (1 - smoothstep(0.48, 1.18, animT)) + 0.06);
 
+          const uSpin = clamp((animT - 0.05) / 0.64, 0, 1);
+          crescentRot = lerp(crescentStartRot, Math.PI, easeInOutCubic(uSpin));
+
+          const bay = getCrescentBayCenter();
           starSolid = starStart * (1 - smoothstep(0, 0.10, animT));
           for (let k = 0; k < 5; k++) {
             const h = heroShards[k];
-            const uArc = clamp(animT / 0.60, 0, 1);
+            const uArc = clamp(animT / 0.66, 0, 1);
             if (uArc < 1) {
               const eu = easeInOutCubic(uArc);
               const r = h.orbitR * (1 + 0.36 * Math.sin(uArc * Math.PI)) * (1 - eu);
               const th = h.orbitTh + uArc * Math.PI * 2.45;
-              h.x = orbX + Math.cos(th) * r;
-              h.y = cy + Math.sin(th) * r;
+              h.x = bay.x + Math.cos(th) * r;
+              h.y = bay.y + Math.sin(th) * r;
               h.alpha = smoothstep(0, 0.07, uArc) * (1 - smoothstep(0.84, 1.0, uArc));
               h.trail.push({ x: h.x, y: h.y });
               if (h.trail.length > 13) h.trail.shift();
@@ -1409,13 +1671,13 @@
             }
           }
 
-          const uAbs = clamp((animT - 0.46) / 0.36, 0, 1);
+          const uPour = clamp((animT - 0.28) / 0.64, 0, 1);
+          orbFill = lerp(orbStartFill, 1, easeInOutCubic(uPour));
+
+          const uAbs = clamp((animT - 0.54) / 0.38, 0, 1);
           absorbPulse = Math.sin(uAbs * Math.PI);
 
-          const uRefill = clamp((animT - 0.44) / 0.48, 0, 1);
-          eclipseAmt = lerp(eclipseStart, 0, easeInOutCubic(uRefill));
-
-          skyDark = lerp(skyStart, 0, smoothstep(0.46, 1.10, animT));
+          skyDark = lerp(skyStart, 0, smoothstep(0.52, 1.18, animT));
 
           for (let i = 0; i < PETAL_COUNT; i++) {
             const p = petals[i];
@@ -1427,7 +1689,8 @@
             mode = 'day';
             orbX = rightX;
             orbRadius = DAY_ORB_R;
-            eclipseAmt = 0;
+            orbFill = 1;
+            crescentRot = -Math.PI;
             skyDark = 0;
             starSolid = 0;
             absorbPulse = 0;
@@ -1444,7 +1707,7 @@
 
         if (starSolid > 0.01) {
           const lockScale = mode === 'toNight'
-            ? easeOutBack(clamp((animT - 1.01) / 0.19, 0, 1))
+            ? easeOutBack(clamp((animT - 1.05) / 0.19, 0, 1))
             : lerp(0.75, 1.0, starSolid);
           draw3DTurkishStar(starRestX, cy, 27 * scaleUI, starSolid, lockScale);
         }

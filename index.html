@@ -62,45 +62,107 @@
       // PALETTE: AL BAYRAK (#C80D1D bayrak alı -> #3B0207 derin vinyet)
       // =============================================================
       const THEME = {
-        marbleTop: '#FAF6EF',
-        marbleMid: '#F5F0E8',
-        marbleBot: '#EAE1D3',
-        grooveDayTop: '#E4DBCD',
-        grooveDayBot: '#F3EDE3',
-        nightCenter: '#C80D1D',
-        nightMid: '#8A0612',
-        nightEdge: '#3B0207',
-        featherMidRgb: [122, 6, 18],
-        featherEdgeRgb: [59, 2, 7],
-        grooveNightTop: '#330106',
-        grooveNightBot: '#7B0713',
-        grooveNightLipRgb: [255, 138, 150],
-        grooveNightInnerGlowRgb: [224, 24, 46],
-        crescentBounceRgb: [226, 194, 199],
-        crescentWallTopRgb: [244, 218, 222],
-        crescentWallMidRgb: [188, 132, 140],
-        crescentWallBotRgb: [118, 32, 42],
-        castNightRgb: [30, 0, 4],
-        starWallColor: '#D6B0B6',
-        starTintA: '255, 246, 232',
-        starTintB: '253, 214, 132',
-        starTintC: '255, 196, 120',
+        "marbleTop": "#FAF6EF",
+        "marbleMid": "#F5F0E8",
+        "marbleBot": "#EAE1D3",
+        "grooveDayTop": "#E4DBCD",
+        "grooveDayBot": "#F3EDE3",
+        "nightCenter": "#C80D1D",
+        "nightMid": "#8A0612",
+        "nightEdge": "#3B0207",
+        "featherMidRgb": [
+          122,
+          6,
+          18
+        ],
+        "featherEdgeRgb": [
+          59,
+          2,
+          7
+        ],
+        "grooveNightTop": "#330106",
+        "grooveNightBot": "#7B0713",
+        "grooveNightLipRgb": [
+          255,
+          138,
+          150
+        ],
+        "grooveNightInnerGlowRgb": [
+          224,
+          24,
+          46
+        ],
+        "domeNightMidRgb": [
+          245,
+          237,
+          239
+        ],
+        "crescentBounceRgb": [
+          226,
+          194,
+          199
+        ],
+        "crescentWallTopRgb": [
+          244,
+          218,
+          222
+        ],
+        "crescentWallMidRgb": [
+          188,
+          132,
+          140
+        ],
+        "crescentWallBotRgb": [
+          118,
+          32,
+          42
+        ],
+        "castNightRgb": [
+          30,
+          0,
+          4
+        ],
+        "cavityShadowRgb": [
+          16,
+          0,
+          2
+        ],
+        "starWallColor": "#D6B0B6",
+        "starFacetBaseRgb": [
+          238,
+          232,
+          235
+        ],
+        "streakOuterRgb": [
+          253,
+          214,
+          132
+        ],
+        "streakCoreRgb": [
+          255,
+          240,
+          198
+        ],
+        "starTintA": "255, 246, 232",
+        "starTintB": "253, 214, 132",
+        "starTintC": "255, 196, 120"
       };
 
       const canvas = document.getElementById('stage-canvas');
       const ctx = canvas.getContext('2d', { alpha: false });
       const hitbox = document.getElementById('toggle-hitbox');
 
-      // Dedicated offscreen buffers for artifact-free 3D Eclipse Morphing
+      // 4 crisp HiDPI offscreen buffers: unified orb face, 3D rim, cast shadow, and live wavy void mask
       const orbBuf = document.createElement('canvas');
       const orbCtx = orbBuf.getContext('2d');
       const rimBuf = document.createElement('canvas');
       const rimCtx = rimBuf.getContext('2d');
       const shdBuf = document.createElement('canvas');
       const shdCtx = shdBuf.getContext('2d');
+      const maskBuf = document.createElement('canvas');
+      const maskCtx = maskBuf.getContext('2d');
       const BUF_CSS = 188;
 
-      // Math & Color helpers
       const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
       const lerp = (a, b, t) => a + (b - a) * t;
       const smoothstep = (e0, e1, x) => {
@@ -124,9 +186,6 @@
           : `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
       };
 
-      // =============================================================
-      // Pre-rendered Crisp Optical Firefly/Star Sprites (64x64)
-      // =============================================================
       function buildStarSprite({ coreR, haloR, ringR, ringAlpha, spikeLen, tintRgb }) {
         const c = document.createElement('canvas');
         c.width = 64;
@@ -136,7 +195,7 @@
 
         const rad = g.createRadialGradient(m, m, 0.3, m, m, haloR);
         rad.addColorStop(0, 'rgba(255,255,255,1)');
-        rad.addColorStop(0.20, 'rgba(255,252,240,0.88)');
+        rad.addColorStop(0.20, 'rgba(255,252,248,0.88)');
         rad.addColorStop(0.42, `rgba(${tintRgb},0.38)`);
         rad.addColorStop(0.72, `rgba(${tintRgb},0.10)`);
         rad.addColorStop(1, `rgba(${tintRgb},0)`);
@@ -187,25 +246,22 @@
       }
 
       const spWarmWhite = buildStarSprite({ coreR: 2.5, haloR: 15, ringR: 11, ringAlpha: 0.18, spikeLen: 12, tintRgb: THEME.starTintA });
-      const spAmber     = buildStarSprite({ coreR: 2.4, haloR: 16, ringR: 12, ringAlpha: 0.22, spikeLen: 11, tintRgb: THEME.starTintB });
-      const spGoldHero  = buildStarSprite({ coreR: 3.2, haloR: 19, ringR: 15, ringAlpha: 0.26, spikeLen: 24, tintRgb: THEME.starTintB });
-      const spMicroWarm = buildStarSprite({ coreR: 2.0, haloR: 12, ringR: 8.5, ringAlpha: 0.14, spikeLen: 0, tintRgb: THEME.starTintC });
+      const spAccent    = buildStarSprite({ coreR: 2.4, haloR: 16, ringR: 12, ringAlpha: 0.22, spikeLen: 11, tintRgb: THEME.starTintB });
+      const spHero      = buildStarSprite({ coreR: 3.2, haloR: 19, ringR: 15, ringAlpha: 0.26, spikeLen: 24, tintRgb: THEME.starTintB });
+      const spMicro     = buildStarSprite({ coreR: 2.0, haloR: 12, ringR: 8.5, ringAlpha: 0.14, spikeLen: 0, tintRgb: THEME.starTintC });
 
-      // =============================================================
-      // Viewport, Groove Geometry & Interactive Subtle 3D Pointer
-      // =============================================================
       let W = 800, H = 500, dpr = 1;
       let cx = 400, cy = 250;
       let scaleUI = 1;
       let pillW = 248, pillH = 104, pillR = 52;
       let leftX = 328, rightX = 472;
-      let starRestX = 428; // Law 2893 position right in front of Crescent's open mouth
+      let starRestX = 428;
 
       let ptrX = 0, ptrY = 0;
       let smoothPtrX = 0, smoothPtrY = 0;
 
-      const DAY_ORB_R = 38;   // Porcelain-gold core so 16 Selçuklu/Cumhuriyet petals read clearly
-      const NIGHT_ORB_R = 58; // Overhangs the 52px groove half-height gracefully onto the crimson floor
+      const DAY_ORB_R = 38;
+      const NIGHT_ORB_R = 58;
 
       function resize() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -214,8 +270,8 @@
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
 
-        orbBuf.width = rimBuf.width = shdBuf.width = Math.round(BUF_CSS * dpr);
-        orbBuf.height = rimBuf.height = shdBuf.height = Math.round(BUF_CSS * dpr);
+        orbBuf.width = rimBuf.width = shdBuf.width = maskBuf.width = Math.round(BUF_CSS * dpr);
+        orbBuf.height = rimBuf.height = shdBuf.height = maskBuf.height = Math.round(BUF_CSS * dpr);
 
         cx = W * 0.5;
         cy = H * 0.5;
@@ -225,30 +281,34 @@
         pillR = pillH * 0.5;
         leftX = cx - 72 * scaleUI;
         rightX = cx + 72 * scaleUI;
-        // Crescent center = leftX, R = 58 -> horns at +49 -> Star center at +100 (left tip aimed at 180°!)
         starRestX = leftX + 100 * scaleUI;
 
         hitbox.style.width = `${Math.round(pillW + 58 * scaleUI)}px`;
         hitbox.style.height = `${Math.round(pillH + 58 * scaleUI)}px`;
       }
 
-      // =============================================================
-      // Master Animation State (Monotonic dt — Spam-Click Immune!)
-      //   mode: 'day' | 'toNight' | 'night' | 'toDay'
-      // =============================================================
       let mode = 'day';
       let animT = 0;
       let clockSec = 0;
 
-      const DUR_TO_NIGHT = 1.22; // 0.0s Kopuş -> 0.25..0.85s Eclipse -> 0.70..1.15s Star Lock-In
-      const DUR_TO_DAY   = 1.16; // 0.0..0.60s Vortex Vacuum -> 0.50..1.10s Re-Bloom & Daylight
+      const DUR_TO_NIGHT = 1.28;
+      const DUR_TO_DAY   = 1.24;
 
       let orbX = 0;
       let orbStartX = 0;
       let orbRadius = DAY_ORB_R;
       let orbStartRadius = DAY_ORB_R;
-      let eclipseAmt = 0;
-      let eclipseStart = 0;
+
+      // Single unified fullness scalar (1 = full 3D Sun, 0 = Law 2893 3D Turkish Crescent)
+      let orbFill = 1;
+      let orbStartFill = 1;
+
+      // Opposite-semicircle 180° rolling Crescent angle (completes full 360° cycle):
+      //   Night -> Day: 0 -> +Math.PI/2 -> +Math.PI (body sweeps TOP, mouth sweeps BOTTOM)
+      //   Day -> Night: -Math.PI -> -Math.PI/2 -> 0 (body sweeps BOTTOM, mouth sweeps TOP)
+      let crescentRot = -Math.PI;
+      let crescentStartRot = -Math.PI;
+
       let skyDark = 0;
       let skyStart = 0;
       let starSolid = 0;
@@ -257,11 +317,6 @@
       let absorbPulse = 0;
       let rosetteRot = 0;
 
-      // =============================================================
-      // 16 Layered Selçuklu / Cumhuriyet Geometric Sun Petals
-      //   Even (8): Primary outer spear-lozenge petals (reach 68px = +31% overhang!)
-      //   Odd  (8): Interleaved inner crown petals (reach 58px = +12% overhang)
-      // =============================================================
       const PETAL_COUNT = 16;
       const petals = Array.from({ length: PETAL_COUNT }, (_, i) => {
         const isPrimary = i % 2 === 0;
@@ -281,14 +336,10 @@
           bloom: 1,
           startBloom: 1,
           detachDelay: (i % 4) * 0.020 + (isPrimary ? 0 : 0.016),
-          rebloomDelay: 0.50 + (i / PETAL_COUNT) * 0.28, // Sequential spring-bloom wave
+          rebloomDelay: 0.58 + (i / PETAL_COUNT) * 0.28,
         };
       });
 
-      // =============================================================
-      // 5 Hero Star Shards (Yıldız'ın Kenetlenmesi / 5-Arc Vortex Split)
-      //   Vertex 0 = 180° (pointing directly horizontally left into Crescent center)
-      // =============================================================
       const STAR_ANGLES = [0, 1, 2, 3, 4].map((k) => Math.PI + (k * Math.PI * 2) / 5);
       const heroShards = Array.from({ length: 5 }, (_, k) => ({
         k,
@@ -304,10 +355,15 @@
         alpha: 0,
       }));
 
-      // =============================================================
-      // 66 Ambient Warm White & Amber Firefly Stars (Overscan Drift +
-      // Curved Motion-Blur Spiral Vacuum into Moving Orb!)
-      // =============================================================
+      const STREAM_COUNT = 9;
+      const fluidStreams = Array.from({ length: STREAM_COUNT }, (_, i) => ({
+        i,
+        spread: ((i / (STREAM_COUNT - 1)) - 0.5) * 1.18,
+        phase: (i * 1.43) % (Math.PI * 2),
+        reach: 30 + (i % 3) * 14,
+        curl: (i % 2 === 0 ? 1 : -1) * (0.55 + (i % 3) * 0.24),
+      }));
+
       const COLS = 11;
       const ROWS = 6;
       const FIREFLY_COUNT = COLS * ROWS;
@@ -332,26 +388,26 @@
 
       const fireflies = Array.from({ length: FIREFLY_COUNT }, (_, i) => {
         const roll = (i * 19) % 100;
-        let sprite, size, depth, isAmber = false;
+        let sprite, size, depth, isAccent = false;
         if (roll < 14) {
-          sprite = spGoldHero;
+          sprite = spHero;
           size = 22 + (i % 3) * 3.0;
           depth = 1.15;
-          isAmber = true;
+          isAccent = true;
         } else if (roll < 48) {
           sprite = spWarmWhite;
           size = 15 + (i % 4) * 1.9;
           depth = 0.94;
         } else if (roll < 74) {
-          sprite = spAmber;
+          sprite = spAccent;
           size = 14.5 + (i % 3) * 2.1;
           depth = 0.86;
-          isAmber = true;
+          isAccent = true;
         } else {
-          sprite = spMicroWarm;
+          sprite = spMicro;
           size = 9.5 + (i % 4) * 1.5;
           depth = 0.58;
-          isAmber = true;
+          isAccent = true;
         }
 
         return {
@@ -370,9 +426,11 @@
           startAlpha: 0,
           alpha: 0,
           inFlight: false,
+          spawnedFromSun: false,
+          spawnLocalAngle: 0,
           sprite,
           size,
-          amber: isAmber,
+          accent: isAccent,
           phase: Math.random() * Math.PI * 2,
           tw1: 0.95 + Math.random() * 1.35,
           tw2: 2.0 + Math.random() * 1.8,
@@ -396,9 +454,14 @@
         }));
       }
 
-      // =============================================================
-      // Transition 1: Day -> Al Bayrak (Kopuş, Tutulma, Yıldız'ın Kenetlenmesi)
-      // =============================================================
+      function getCrescentBayCenter() {
+        const R = orbRadius * scaleUI;
+        return {
+          x: orbX + Math.cos(crescentRot) * R * 0.28,
+          y: cy + Math.sin(crescentRot) * R * 0.28,
+        };
+      }
+
       function startDayToNight() {
         mode = 'toNight';
         animT = 0;
@@ -406,13 +469,15 @@
 
         orbStartX = orbX;
         orbStartRadius = orbRadius;
-        eclipseStart = eclipseAmt;
+        orbStartFill = orbFill;
+        if (orbFill > 0.96) crescentRot = -Math.PI;
+        else if (crescentRot > Math.PI * 0.65) crescentRot -= Math.PI * 2;
+        crescentStartRot = crescentRot;
         skyStart = skyDark;
         starStart = starSolid;
         starPulse = 0;
         absorbPulse = 0;
 
-        // 1) Centrifugally fling all 16 geometric petals outward with rightward wind kick
         for (let i = 0; i < PETAL_COUNT; i++) {
           const p = petals[i];
           const worldAngle = p.baseAngle + rosetteRot;
@@ -430,12 +495,13 @@
           p.detached = true;
         }
 
-        // 2) Launch 5 Brightest Hero Star Shards (0.0..0.68s fling -> 0.70..1.05s magnetic lock-in!)
         for (let k = 0; k < 5; k++) {
           const h = heroShards[k];
           const a = h.vertexAngle;
-          h.sx = orbX + Math.cos(a) * 30 * scaleUI;
-          h.sy = cy + Math.sin(a) * 30 * scaleUI;
+          const mouthOffset = ((k - 2) / 2) * 0.72;
+          const spawnAng = crescentRot + mouthOffset;
+          h.sx = orbX + Math.cos(spawnAng) * 26 * scaleUI;
+          h.sy = cy + Math.sin(spawnAng) * 26 * scaleUI;
           const flingDist = (132 + (k % 2) * 34) * scaleUI;
           const flingAngle = a + 0.58;
           h.peakX = starRestX + Math.cos(flingAngle) * flingDist;
@@ -448,19 +514,20 @@
           h.alpha = 1;
         }
 
-        // 3) Launch 66 Warm White / Amber Firefly Stars across overscan sky (C1 velocity matched!)
         const targets = generateScatteredSky();
         for (let i = 0; i < FIREFLY_COUNT; i++) {
           const f = fireflies[i];
           const fresh = f.alpha < 0.05 && !f.inFlight;
-          f.delay = 0.04 + (i % 10) * 0.018;
-          f.flightDur = 0.78 + (i % 5) * 0.035;
+          f.delay = 0.08 + (i / FIREFLY_COUNT) * 0.30;
+          f.flightDur = 0.74 + (i % 5) * 0.032;
 
           if (fresh) {
-            const a = (i / FIREFLY_COUNT) * Math.PI * 2 + Math.random() * 0.4;
-            const r = (22 + Math.random() * 28) * scaleUI;
-            f.sx = orbX + Math.cos(a) * r;
-            f.sy = cy + Math.sin(a) * r;
+            f.spawnedFromSun = true;
+            f.spawnLocalAngle = ((i % 13) / 12 - 0.5) * 1.50;
+            const ang = crescentRot + f.spawnLocalAngle;
+            const r = (18 + (i % 5) * 5) * scaleUI;
+            f.sx = orbX + Math.cos(ang) * r;
+            f.sy = cy + Math.sin(ang) * r;
             f.x = f.sx;
             f.y = f.sy;
             f.vx = 0;
@@ -468,6 +535,7 @@
             f.startAlpha = 0;
             f.trail.length = 0;
           } else {
+            f.spawnedFromSun = false;
             f.sx = f.x;
             f.sy = f.y;
             f.startAlpha = f.alpha;
@@ -487,18 +555,15 @@
           const endVx = flow.vx + Math.cos(f.heading) * f.personalSpeed;
           const endVy = flow.vy + Math.sin(f.heading) * f.personalSpeed;
 
-          const curveAmp = Math.min(len * 0.38, 72 * scaleUI);
-          f.m0x = dx * 1.25 + nx * side * curveAmp;
-          f.m0y = dy * 1.25 + ny * side * curveAmp;
+          const curveAmp = Math.min(len * 0.42, 82 * scaleUI);
+          f.m0x = dx * 1.28 + nx * side * curveAmp;
+          f.m0y = dy * 1.28 + ny * side * curveAmp;
           f.m1x = endVx * f.flightDur;
           f.m1y = endVy * f.flightDur;
           f.inFlight = true;
         }
       }
 
-      // =============================================================
-      // Transition 2: Al Bayrak -> Day (Girdap/Vakum, Filizlenme & Aydınlanma)
-      // =============================================================
       function startNightToDay() {
         const wasFormingStar = mode === 'toNight' && starSolid < 0.35;
         mode = 'toDay';
@@ -507,13 +572,14 @@
 
         orbStartX = orbX;
         orbStartRadius = orbRadius;
-        eclipseStart = eclipseAmt;
+        orbStartFill = orbFill;
+        if (crescentRot < -Math.PI * 0.65) crescentRot += Math.PI * 2;
+        crescentStartRot = crescentRot;
         skyStart = skyDark;
         starStart = starSolid;
         starPulse = 0;
         absorbPulse = 0;
 
-        // 1) Prepare 16 petals to spring-bloom sequentially starting at 0.50s
         for (let i = 0; i < PETAL_COUNT; i++) {
           const p = petals[i];
           p.detached = false;
@@ -521,8 +587,7 @@
           p.alpha = 1;
         }
 
-        // 2) Fracture the 5-Pointed White Star into 5 blazing orbiting light arcs
-        //    (If clicked mid-toNight before lock-in, seamlessly orbit from live shard positions!)
+        const bay = getCrescentBayCenter();
         for (let k = 0; k < 5; k++) {
           const h = heroShards[k];
           if (!wasFormingStar) {
@@ -530,27 +595,27 @@
             h.x = starRestX + Math.cos(a) * 19 * scaleUI;
             h.y = cy + Math.sin(a) * 19 * scaleUI;
           }
-          h.orbitR = Math.max(14 * scaleUI, Math.hypot(h.x - orbX, h.y - cy));
-          h.orbitTh = Math.atan2(h.y - cy, h.x - orbX);
+          h.orbitR = Math.max(14 * scaleUI, Math.hypot(h.x - bay.x, h.y - bay.y));
+          h.orbitTh = Math.atan2(h.y - bay.y, h.x - bay.x);
           h.trail.length = 0;
           h.alpha = 1;
         }
 
-        // 3) Pull ALL 66 ambient fireflies into long curved motion-blur vortex streaks!
         const maxDiag = Math.hypot(W, H) || 700;
         for (let i = 0; i < FIREFLY_COUNT; i++) {
           const f = fireflies[i];
-          const dx = f.x - orbX;
-          const dy = f.y - cy;
+          const dx = f.x - bay.x;
+          const dy = f.y - bay.y;
           f.r0 = Math.hypot(dx, dy);
           f.th0 = Math.atan2(dy, dx);
           const rNorm = clamp(f.r0 / (maxDiag * 0.62), 0, 1);
           f.delay = (1 - rNorm) * 0.08;
-          f.flightDur = 0.52 + rNorm * 0.14; // Arrives between 0.52s..0.74s right as petals bloom!
-          f.swirlTurn = Math.PI * (1.18 + rNorm * 0.68);
+          f.flightDur = 0.56 + rNorm * 0.16;
+          f.swirlTurn = Math.PI * (1.22 + rNorm * 0.68);
           f.startAlpha = Math.max(f.alpha, 0.72);
           f.trail.length = 0;
           f.inFlight = true;
+          f.spawnedFromSun = false;
         }
       }
 
@@ -559,9 +624,6 @@
         else startNightToDay();
       }
 
-      // =============================================================
-      // Helper: Rounded Pill Path (skipBegin=true preserves outer rect!)
-      // =============================================================
       function pillPath(c, x, y, w, h, skipBegin = false) {
         const r = h * 0.5;
         if (!skipBegin) c.beginPath();
@@ -573,11 +635,6 @@
         c.closePath();
       }
 
-      // =============================================================
-      // 1) Seamless Full-Bleed Surface:
-      //    • Day -> Night: Al Crimson closes inward from the 4 outer corners
-      //    • Night -> Day: Warm daylight sphere expands outward from the orb
-      // =============================================================
       function drawSeamlessSurface() {
         const maxR = Math.hypot(W, H) * 0.88;
         const farR = Math.hypot(Math.max(orbX, W - orbX), Math.max(cy, H - cy)) + 16;
@@ -604,7 +661,7 @@
           ctx.fillRect(0, 0, W, H);
         };
 
-        const paintCrimson = () => {
+        const paintNight = () => {
           const glowX = lerp(orbX, cx - 16 * scaleUI, 0.45);
           const g = ctx.createRadialGradient(glowX, cy, 10, cx, cy, maxR * 0.78);
           g.addColorStop(0, THEME.nightCenter);
@@ -617,11 +674,10 @@
         if (mode === 'day') {
           paintMarble();
         } else if (mode === 'night') {
-          paintCrimson();
+          paintNight();
         } else if (mode === 'toNight') {
-          // OUTER-TO-CENTER DESCENT: Al Crimson wraps inward from all 4 corners!
-          paintCrimson();
-          const uClose = smoothstep(0.08, 0.88, animT);
+          paintNight();
+          const uClose = smoothstep(0.08, 0.90, animT);
           const dayRad = Math.max(0, (1 - uClose) * farR);
           const fadeOut = 1 - smoothstep(0.84, 1.0, uClose);
           if (dayRad > 1 && fadeOut > 0.01) {
@@ -632,7 +688,6 @@
             ctx.globalAlpha = fadeOut;
             paintMarble();
 
-            // Velvety inward crimson vignette strictly inside the closing edge (never occludes center glow!)
             const feather = ctx.createRadialGradient(
               orbX, cy, Math.max(0.5, dayRad * 0.48),
               orbX, cy, Math.max(1, dayRad)
@@ -648,9 +703,8 @@
             ctx.restore();
           }
         } else if (mode === 'toDay') {
-          // CENTER-TO-OUTER REBIRTH: Warm daylight sphere pushes Al Crimson off-screen!
-          paintCrimson();
-          const uOpen = smoothstep(0.46, 1.10, animT);
+          paintNight();
+          const uOpen = smoothstep(0.52, 1.18, animT);
           const openRad = easeOutCubic(uOpen) * farR * 1.08;
           if (openRad > 1) {
             ctx.save();
@@ -660,7 +714,6 @@
             paintMarble();
             ctx.restore();
 
-            // Warm incandescent sunrise edge sweeping outward
             const rimA = Math.sin(uOpen * Math.PI);
             if (rimA > 0.01) {
               const halo = ctx.createRadialGradient(
@@ -680,41 +733,33 @@
         }
       }
 
-      // =============================================================
-      // 2) Deep Tactile Neumorphic Recessed Capsule Groove
-      //    Carved directly into the unified marble/crimson surface
-      // =============================================================
       function drawNeumorphicGroove() {
         const gx = cx - pillW * 0.5;
         const gy = cy - pillH * 0.5;
         const d = skyDark;
 
-        // Subtle outer lower-right specular bevel catchlight (smoothly crossfaded, zero border!)
         ctx.save();
         pillPath(ctx, gx, gy, pillW, pillH);
-        const lipAlpha = lerp(0.86, 0.22, d);
+        const lipAlpha = lerp(0.86, 0.24, d);
         ctx.strokeStyle = rgbaLerp([255, 253, 248], THEME.grooveNightLipRgb, d, lipAlpha);
         ctx.lineWidth = 1.8 * scaleUI;
-        ctx.shadowColor = rgbaLerp([255, 253, 248], THEME.grooveNightLipRgb, d, lerp(0.72, 0.16, d));
+        ctx.shadowColor = rgbaLerp([255, 253, 248], THEME.grooveNightLipRgb, d, lerp(0.72, 0.18, d));
         ctx.shadowBlur = 4 * scaleUI * dpr;
         ctx.shadowOffsetX = 1.6 * scaleUI * dpr;
         ctx.shadowOffsetY = 2.4 * scaleUI * dpr;
         ctx.stroke();
         ctx.restore();
 
-        // Clipped recessed groove interior + multi-layer carved inner shadows
         ctx.save();
         pillPath(ctx, gx, gy, pillW, pillH);
         ctx.clip();
 
-        // Day marble cavity base
         const dayG = ctx.createLinearGradient(0, gy, 0, gy + pillH);
         dayG.addColorStop(0, THEME.grooveDayTop);
         dayG.addColorStop(1, THEME.grooveDayBot);
         ctx.fillStyle = dayG;
         ctx.fillRect(gx - 2, gy - 2, pillW + 4, pillH + 4);
 
-        // Night velvety ruby cavity crossfade
         if (d > 0.005) {
           ctx.globalAlpha = d;
           const nightG = ctx.createLinearGradient(0, gy, 0, gy + pillH);
@@ -725,14 +770,10 @@
           ctx.globalAlpha = 1;
         }
 
-        // Soft internal bounce radiance beneath the moving Sun / Crescent
-        const wallGlow = ctx.createRadialGradient(
-          orbX, cy, 4,
-          orbX, cy, pillH * 0.96
-        );
         const dayGlowA = 0.42 * (1 - d);
         const nightGlowA = 0.24 * d;
         if (dayGlowA > 0.01) {
+          const wallGlow = ctx.createRadialGradient(orbX, cy, 4, orbX, cy, pillH * 0.96);
           wallGlow.addColorStop(0, `rgba(255, 242, 200, ${dayGlowA.toFixed(3)})`);
           wallGlow.addColorStop(1, 'rgba(255, 242, 200, 0)');
           ctx.fillStyle = wallGlow;
@@ -741,21 +782,20 @@
         if (nightGlowA > 0.01) {
           const nGlow = ctx.createRadialGradient(orbX, cy, 4, orbX, cy, pillH * 1.0);
           const gRgb = THEME.grooveNightInnerGlowRgb;
-          nGlow.addColorStop(0, `rgba(255, 228, 234, ${nightGlowA.toFixed(3)})`);
-          nGlow.addColorStop(0.55, `rgba(${gRgb[0]},${gRgb[1]},${gRgb[2]},${(0.18 * d).toFixed(3)})`);
+          const tRgb = THEME.crescentWallTopRgb;
+          nGlow.addColorStop(0, `rgba(${tRgb[0]},${tRgb[1]},${tRgb[2]},${nightGlowA.toFixed(3)})`);
+          nGlow.addColorStop(0.55, `rgba(${gRgb[0]},${gRgb[1]},${gRgb[2]},${(0.20 * d).toFixed(3)})`);
           nGlow.addColorStop(1, `rgba(${gRgb[0]},${gRgb[1]},${gRgb[2]},0)`);
           ctx.fillStyle = nGlow;
           ctx.fillRect(gx, gy, pillW, pillH);
         }
 
-        // TRUE NEUMORPHIC INNER SHADOWS (outer donut with skipBegin=true & 0.6px outward inset -> zero hairline bleed!)
         const pad = 0.6;
-        // Layer A: Deep broad top-left carved cavity shadow
         ctx.save();
         ctx.beginPath();
         ctx.rect(gx - 90, gy - 90, pillW + 180, pillH + 180);
         pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
-        ctx.shadowColor = rgbaLerp([118, 98, 76], [16, 0, 2], d, lerp(0.46, 0.90, d));
+        ctx.shadowColor = rgbaLerp([118, 98, 76], THEME.cavityShadowRgb, d, lerp(0.46, 0.90, d));
         ctx.shadowBlur = 20 * scaleUI * dpr;
         ctx.shadowOffsetX = (5 - smoothPtrX * 2) * scaleUI * dpr;
         ctx.shadowOffsetY = (10.5 - smoothPtrY * 2) * scaleUI * dpr;
@@ -763,12 +803,11 @@
         ctx.fill('evenodd');
         ctx.restore();
 
-        // Layer B: Tight crisp upper rim occlusion
         ctx.save();
         ctx.beginPath();
         ctx.rect(gx - 70, gy - 70, pillW + 140, pillH + 140);
         pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
-        ctx.shadowColor = rgbaLerp([96, 78, 58], [12, 0, 2], d, lerp(0.30, 0.74, d));
+        ctx.shadowColor = rgbaLerp([96, 78, 58], THEME.cavityShadowRgb, d, lerp(0.30, 0.74, d));
         ctx.shadowBlur = 7 * scaleUI * dpr;
         ctx.shadowOffsetX = 2 * scaleUI * dpr;
         ctx.shadowOffsetY = 4 * scaleUI * dpr;
@@ -776,7 +815,6 @@
         ctx.fill('evenodd');
         ctx.restore();
 
-        // Layer C: Soft bottom-right internal light catch-rim
         ctx.save();
         ctx.beginPath();
         ctx.rect(gx - 70, gy - 70, pillW + 140, pillH + 140);
@@ -792,13 +830,9 @@
         ctx.restore();
       }
 
-      // =============================================================
-      // 3) 16 Layered Selçuklu / Cumhuriyet 3D Geometric Sun Petals
-      // =============================================================
       function drawSingleFacetedPetal(x, y, angle, length, width, isPrimary, alpha) {
         if (alpha <= 0.01 || length <= 1) return;
 
-        // Soft physical cast shadow in world space (shadowOffset is rotation-independent!)
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(angle);
@@ -817,13 +851,11 @@
         ctx.fill();
         ctx.restore();
 
-        // Crisp 3D faceted ceramic-gold spear-lozenge petal
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(angle);
         ctx.globalAlpha = alpha;
 
-        // Upper sunlit porcelain-gold facet
         const gTop = ctx.createLinearGradient(0, -width * 0.5, length, 0);
         if (isPrimary) {
           gTop.addColorStop(0, '#FFFFFF');
@@ -842,7 +874,6 @@
         ctx.fillStyle = gTop;
         ctx.fill();
 
-        // Lower shaded burnished gold facet (crisp geometric bevel ridge!)
         const gBot = ctx.createLinearGradient(0, width * 0.5, length, 0);
         if (isPrimary) {
           gBot.addColorStop(0, '#F5DEB0');
@@ -861,7 +892,6 @@
         ctx.fillStyle = gBot;
         ctx.fill();
 
-        // Luminous razor-sharp central spine highlight
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
         ctx.lineWidth = 0.85 * scaleUI;
         ctx.beginPath();
@@ -873,7 +903,6 @@
       }
 
       function drawAttachedAndFlyingPetals() {
-        // Inner 8 secondary petals first, then outer 8 primary petals for layered 3D relief
         for (let pass = 0; pass < 2; pass++) {
           const wantPrimary = pass === 1;
           for (let i = 0; i < PETAL_COUNT; i++) {
@@ -884,7 +913,6 @@
               if (p.bloom <= 0.01) continue;
               const angle = p.baseAngle + rosetteRot;
               const rootR = (p.isPrimary ? 28 : 26) * scaleUI;
-              // Primary reaches 28 + 40 = 68px (~31% beyond the 52px groove half-height!)
               const len = (p.isPrimary ? 40 : 32) * scaleUI * p.bloom;
               const wid = (p.isPrimary ? 16 : 13) * scaleUI * clamp(p.bloom, 0, 1.15);
               const px = orbX + Math.cos(angle) * rootR;
@@ -899,22 +927,116 @@
         }
       }
 
-      // =============================================================
-      // 4) 3D Porcelain Sphere -> Real-Time Eclipse -> 3D Turkish Crescent
-      //    Smoothly interpolated shading + clean inset shadow (zero dark fringe!)
-      // =============================================================
+      // Compute organic liquid meniscus curve inside the rotating Crescent bay
+      function buildMeniscusPoints(R, fill, isFilling) {
+        const xFront = lerp(-R * 0.62, R * 1.08, fill);
+        const waveEnv = Math.sin(clamp(fill, 0, 1) * Math.PI);
+        const waveAmp = 3.8 * scaleUI * waveEnv;
+        const dirSign = isFilling ? 1 : -1;
+        const steps = 28;
+        const yTop = -R * 1.06;
+        const yBot = R * 1.06;
+        const pts = [];
+        for (let s = 0; s <= steps; s++) {
+          const y = lerp(yTop, yBot, s / steps);
+          const yNorm = y / R;
+          const bowl = (yNorm * yNorm) * 11.5 * scaleUI * waveEnv;
+          const w1 = Math.sin(y * 0.13 + clockSec * 12.5 * dirSign) * waveAmp;
+          const w2 = Math.cos(y * 0.23 - clockSec * 8.2 * dirSign) * (waveAmp * 0.45);
+          pts.push([xFront + bowl + w1 + w2, y]);
+        }
+        return { pts, xFront, waveEnv, yTop, yBot };
+      }
+
+      // Unified empty-void mask: circle(R*0.25, 0, rCut) ∩ (x >= waveX(y))
+      function buildUnifiedVoidMask(R, rCut, rot, meniscus) {
+        const bm = BUF_CSS * 0.5;
+        maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        maskCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
+
+        maskCtx.save();
+        maskCtx.translate(bm, bm);
+        maskCtx.rotate(rot);
+
+        maskCtx.beginPath();
+        maskCtx.arc(R * 0.25, 0, rCut, 0, Math.PI * 2);
+        maskCtx.clip();
+
+        const { pts, yTop, yBot } = meniscus;
+        maskCtx.beginPath();
+        maskCtx.moveTo(R * 1.5, yTop);
+        maskCtx.lineTo(pts[0][0], pts[0][1]);
+        for (let s = 1; s < pts.length; s++) maskCtx.lineTo(pts[s][0], pts[s][1]);
+        maskCtx.lineTo(R * 1.5, yBot);
+        maskCtx.closePath();
+        maskCtx.fillStyle = '#000000';
+        maskCtx.fill();
+
+        maskCtx.restore();
+      }
+
+      // Soft curved luminous wisps gently bridging meniscus <-> star streams
+      function drawFluidTendrils(meniscus, fill) {
+        const { xFront, waveEnv } = meniscus;
+        if (waveEnv <= 0.04) return;
+
+        const R = orbRadius * scaleUI;
+        const isFilling = mode === 'toDay';
+        const cosR = Math.cos(crescentRot);
+        const sinR = Math.sin(crescentRot);
+        const tx = -sinR;
+        const ty = cosR;
+        const anchorX = clamp(xFront, -R * 0.45, R * 0.85);
+        const warmBlend = clamp(fill, 0, 1);
+
+        ctx.save();
+        for (let i = 0; i < STREAM_COUNT; i++) {
+          const st = fluidStreams[i];
+          const yOff = st.spread * R * 0.44;
+          const ax = orbX + cosR * anchorX + tx * yOff;
+          const ay = cy + sinR * anchorX + ty * yOff;
+
+          const reach = (st.reach + 16 * Math.sin(clockSec * 4.5 + st.phase)) * scaleUI * (0.35 + 0.65 * waveEnv);
+          const outAng = crescentRot + st.spread * 0.55 + (isFilling ? 0.52 : -0.40) * st.curl;
+          const bx = ax + Math.cos(outAng) * reach;
+          const by = ay + Math.sin(outAng) * reach;
+
+          const midAng = outAng + (isFilling ? 0.80 : -0.60) * st.curl;
+          const cpx = ax + Math.cos(midAng) * (reach * 0.56);
+          const cpy = ay + Math.sin(midAng) * (reach * 0.56);
+
+          const lg = ctx.createLinearGradient(ax, ay, bx, by);
+          lg.addColorStop(0, rgbaLerp(THEME.streakCoreRgb, [255, 252, 238], warmBlend, 0.56 * waveEnv));
+          lg.addColorStop(0.45, rgbaLerp(THEME.streakOuterRgb, [255, 232, 166], warmBlend, 0.32 * waveEnv));
+          lg.addColorStop(1, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0));
+
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.quadraticCurveTo(cpx, cpy, bx, by);
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = 1.25 * scaleUI;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Unified 3D Sun <-> Liquid Meniscus <-> 180° Rotating Turkish Crescent
       function drawEclipsed3DOrb() {
         const R = orbRadius * scaleUI;
-        const e = clamp(eclipseAmt, 0, 1);
+        const fill = clamp(orbFill, 0, 1);
+        const e = 1 - fill;
         const bm = BUF_CSS * 0.5;
-
-        // Law 2893 Turkish Crescent ratio: rCut = 0.80 * R, final center offset = +0.25 * R
         const rCut = R * 0.80;
-        const cutEased = easeInOutCubic(e);
-        const cutX = bm + lerp(R * 1.94, R * 0.25, cutEased);
-        const cutY = bm + lerp(-R * 0.20, 0, cutEased);
+        const isFilling = mode === 'toDay';
+        const meniscus = buildMeniscusPoints(R, fill, isFilling);
+        const hasVoid = fill < 0.996;
 
-        // --- A) Front Domed 3D Porcelain Face into orbBuf ---
+        if (hasVoid) {
+          buildUnifiedVoidMask(R, rCut, crescentRot, meniscus);
+        }
+
+        // --- A) Unified 3D Domed Porcelain Sun/Moon Face into orbBuf ---
         orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         orbCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
 
@@ -923,7 +1045,7 @@
         const domeG = orbCtx.createRadialGradient(hlX, hlY, R * 0.06, bm, bm, R * 1.06);
         domeG.addColorStop(0, '#FFFFFF');
         domeG.addColorStop(0.45, rgbaLerp([255, 251, 240], [255, 255, 255], e));
-        domeG.addColorStop(0.80, rgbaLerp([246, 227, 186], [245, 237, 239], e));
+        domeG.addColorStop(0.80, rgbaLerp([246, 227, 186], THEME.domeNightMidRgb, e));
         domeG.addColorStop(1, rgbaLerp([227, 190, 120], THEME.crescentBounceRgb, e));
 
         orbCtx.fillStyle = domeG;
@@ -931,9 +1053,8 @@
         orbCtx.arc(bm, bm, R, 0, Math.PI * 2);
         orbCtx.fill();
 
-        // Delicate recessed gold-porcelain sun medallion ring (fades cleanly during eclipse)
-        if (e < 0.75) {
-          const ringA = (1 - smoothstep(0.05, 0.75, e)) * 0.48;
+        if (e < 0.72) {
+          const ringA = (1 - smoothstep(0.05, 0.72, e)) * 0.48;
           orbCtx.strokeStyle = `rgba(218, 174, 92, ${ringA.toFixed(3)})`;
           orbCtx.lineWidth = 1.15 * scaleUI;
           orbCtx.beginPath();
@@ -941,25 +1062,65 @@
           orbCtx.stroke();
         }
 
-        // Crisp upper-left porcelain glaze specular highlight
         orbCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
         orbCtx.lineWidth = 1.6 * scaleUI;
         orbCtx.beginPath();
         orbCtx.arc(bm, bm, R - 1.1 * scaleUI, Math.PI * 0.88, Math.PI * 1.68);
         orbCtx.stroke();
 
-        // Carve live circular eclipse shadow right out of the 3D sphere!
-        if (e > 0.004) {
+        if (hasVoid) {
           orbCtx.save();
           orbCtx.globalCompositeOperation = 'destination-out';
-          orbCtx.fillStyle = '#000';
-          orbCtx.beginPath();
-          orbCtx.arc(cutX, cutY, rCut, 0, Math.PI * 2);
-          orbCtx.fill();
+          orbCtx.drawImage(maskBuf, 0, 0, BUF_CSS, BUF_CSS);
           orbCtx.restore();
         }
 
-        // --- B) Solid 3D Extruded Ceramic Thickness Rim into rimBuf ---
+        // Luminous light permeation directly into the Moon's own porcelain body (source-atop!)
+        const { pts, xFront, waveEnv } = meniscus;
+        if (waveEnv > 0.015) {
+          orbCtx.save();
+          orbCtx.globalCompositeOperation = 'source-atop';
+          orbCtx.translate(bm, bm);
+          orbCtx.rotate(crescentRot);
+
+          const mx = clamp(xFront, -R * 0.55, R * 0.95);
+          const wash = orbCtx.createRadialGradient(mx, 0, R * 0.04, mx - R * 0.25, 0, R * 1.48);
+          wash.addColorStop(0, rgbaLerp(THEME.streakCoreRgb, [255, 252, 232], fill, 0.72 * waveEnv));
+          wash.addColorStop(0.38, rgbaLerp(THEME.streakOuterRgb, [255, 234, 168], fill, 0.40 * waveEnv));
+          wash.addColorStop(0.76, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], fill, 0.16 * waveEnv));
+          wash.addColorStop(1, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], fill, 0));
+          orbCtx.fillStyle = wash;
+          orbCtx.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
+
+          const dirSign = isFilling ? 1 : -1;
+          const swirlBase = clockSec * 5.2 * dirSign;
+          for (let k = 0; k < 3; k++) {
+            const a0 = swirlBase + (k * Math.PI * 2) / 3;
+            const sr = R * (0.34 + k * 0.16);
+            orbCtx.strokeStyle = rgbaLerp(THEME.streakCoreRgb, [255, 248, 218], fill, 0.34 * waveEnv);
+            orbCtx.lineWidth = 1.6 * scaleUI;
+            orbCtx.lineCap = 'round';
+            orbCtx.beginPath();
+            orbCtx.arc(mx * 0.35, 0, sr, a0, a0 + Math.PI * 0.72);
+            orbCtx.stroke();
+          }
+
+          orbCtx.beginPath();
+          orbCtx.moveTo(pts[0][0], pts[0][1]);
+          for (let s = 1; s < pts.length; s++) orbCtx.lineTo(pts[s][0], pts[s][1]);
+          orbCtx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [255, 224, 132], fill, 0.52 * waveEnv);
+          orbCtx.lineWidth = 6.5 * scaleUI;
+          orbCtx.lineCap = 'round';
+          orbCtx.stroke();
+
+          orbCtx.strokeStyle = `rgba(255, 255, 255, ${(0.92 * waveEnv).toFixed(3)})`;
+          orbCtx.lineWidth = 2.0 * scaleUI;
+          orbCtx.stroke();
+
+          orbCtx.restore();
+        }
+
+        // --- B) Unified 3D Extruded Ceramic Thickness Rim into rimBuf ---
         rimCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         rimCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
         const rimG = rimCtx.createLinearGradient(bm - R, bm - R, bm + R, bm + R);
@@ -970,31 +1131,24 @@
         rimCtx.beginPath();
         rimCtx.arc(bm, bm, R, 0, Math.PI * 2);
         rimCtx.fill();
-        if (e > 0.004) {
+        if (hasVoid) {
           rimCtx.save();
           rimCtx.globalCompositeOperation = 'destination-out';
-          rimCtx.fillStyle = '#000';
-          rimCtx.beginPath();
-          rimCtx.arc(cutX, cutY, rCut, 0, Math.PI * 2);
-          rimCtx.fill();
+          rimCtx.drawImage(maskBuf, 0, 0, BUF_CSS, BUF_CSS);
           rimCtx.restore();
         }
 
-        // --- C) Slightly-Inset Physical Cast Shadow Emitter into shdBuf ---
-        // Inset by 1.3px so ZERO pixels of the shadow emitter peek around the crisp white porcelain edge!
+        // --- C) Unified Inset Physical Cast Shadow into shdBuf ---
         shdCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         shdCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
         shdCtx.fillStyle = rgbaLerp([212, 188, 146], THEME.crescentWallBotRgb, e);
         shdCtx.beginPath();
         shdCtx.arc(bm, bm, Math.max(1, R - 1.3 * scaleUI), 0, Math.PI * 2);
         shdCtx.fill();
-        if (e > 0.004) {
+        if (hasVoid) {
           shdCtx.save();
           shdCtx.globalCompositeOperation = 'destination-out';
-          shdCtx.fillStyle = '#000';
-          shdCtx.beginPath();
-          shdCtx.arc(cutX, cutY, rCut + 1.3 * scaleUI, 0, Math.PI * 2);
-          shdCtx.fill();
+          shdCtx.drawImage(maskBuf, 0, 0, BUF_CSS, BUF_CSS);
           shdCtx.restore();
         }
 
@@ -1003,27 +1157,26 @@
         const shdOffX = (5.5 - smoothPtrX * 3.5) * scaleUI;
         const shdOffY = (11.5 - smoothPtrY * 3.5) * scaleUI;
 
-        // 1) Deep soft physical cast shadow onto the marble/crimson surface & groove
         ctx.save();
-        ctx.shadowColor = rgbaLerp([94, 72, 46], THEME.castNightRgb, skyDark, lerp(0.34, 0.62, skyDark));
+        ctx.shadowColor = rgbaLerp([94, 72, 46], THEME.castNightRgb, skyDark, lerp(0.34, 0.65, skyDark));
         ctx.shadowBlur = 17 * scaleUI * dpr;
         ctx.shadowOffsetX = shdOffX * dpr;
         ctx.shadowOffsetY = shdOffY * dpr;
         ctx.drawImage(shdBuf, drawX, drawY, BUF_CSS, BUF_CSS);
         ctx.restore();
 
-        // 2) Extruded 3D ceramic thickness wall (2 tight steps for solid physical relief)
         ctx.drawImage(rimBuf, drawX + 3.0 * scaleUI, drawY + 4.8 * scaleUI, BUF_CSS, BUF_CSS);
         ctx.drawImage(rimBuf, drawX + 1.5 * scaleUI, drawY + 2.4 * scaleUI, BUF_CSS, BUF_CSS);
 
-        // 3) Glowing porcelain radiance hugging the 3D Sun / Crescent
         ctx.save();
-        ctx.shadowColor = rgbaLerp([255, 224, 140], [255, 255, 255], e, lerp(0.60, 0.72, e));
-        ctx.shadowBlur = lerp(16, 14, e) * scaleUI * dpr;
+        const haloBoost = 0.14 * waveEnv;
+        ctx.shadowColor = rgbaLerp([255, 224, 140], [255, 255, 255], e * (1 - waveEnv * 0.5), lerp(0.60, 0.74, e) + haloBoost);
+        ctx.shadowBlur = (lerp(16, 14, e) + 4 * waveEnv) * scaleUI * dpr;
         ctx.drawImage(orbBuf, drawX, drawY, BUF_CSS, BUF_CSS);
         ctx.restore();
 
-        // 4) Brief incandescent rebirth glint when vortex ribbons slam into the orb!
+        drawFluidTendrils(meniscus, fill);
+
         if (absorbPulse > 0.01) {
           ctx.save();
           const rg = ctx.createRadialGradient(orbX, cy, R * 0.25, orbX, cy, R * (1.25 + 0.55 * (1 - absorbPulse)));
@@ -1038,10 +1191,6 @@
         }
       }
 
-      // =============================================================
-      // 5) 3D Faceted Pure White 5-Pointed Turkish Star
-      //    (Left tip aimed directly at 180° toward Crescent center!)
-      // =============================================================
       function draw3DTurkishStar(x, y, radius, alpha, scaleMult) {
         if (alpha <= 0.01 || scaleMult <= 0.01) return;
         const R = radius * scaleMult;
@@ -1050,7 +1199,7 @@
         const inner = [];
 
         for (let k = 0; k < 5; k++) {
-          const ao = Math.PI + (k * Math.PI * 2) / 5; // k=0 is 180° -> straight at Crescent center!
+          const ao = Math.PI + (k * Math.PI * 2) / 5;
           const ai = ao + Math.PI / 5;
           outer.push([x + Math.cos(ao) * R, y + Math.sin(ao) * R]);
           inner.push([x + Math.cos(ai) * r, y + Math.sin(ai) * r]);
@@ -1074,10 +1223,9 @@
         ctx.save();
         ctx.globalAlpha = alpha;
 
-        // Inset physical cast shadow onto the deep velvet ruby groove (zero dark edge bleed!)
         ctx.save();
         const cRgb = THEME.castNightRgb;
-        ctx.shadowColor = `rgba(${cRgb[0]},${cRgb[1]},${cRgb[2]},0.62)`;
+        ctx.shadowColor = `rgba(${cRgb[0]},${cRgb[1]},${cRgb[2]},0.65)`;
         ctx.shadowBlur = 12 * scaleUI * dpr;
         ctx.shadowOffsetX = (3.5 - smoothPtrX * 2) * scaleUI * dpr;
         ctx.shadowOffsetY = (7.5 - smoothPtrY * 2) * scaleUI * dpr;
@@ -1086,12 +1234,10 @@
         ctx.fill();
         ctx.restore();
 
-        // Extruded 3D thickness edge
         traceStar(1.8 * scaleUI, 3.0 * scaleUI, 1);
         ctx.fillStyle = THEME.starWallColor;
         ctx.fill();
 
-        // Crisp pure-white luminous halo around the locked-in Star
         ctx.save();
         ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
         ctx.shadowBlur = 12 * scaleUI * dpr;
@@ -1100,9 +1246,9 @@
         ctx.fill();
         ctx.restore();
 
-        // 10-facet sculpted porcelain-white crystal prism bevels
         const lx = -0.5, ly = -0.68, lz = 0.54;
         const apexZ = R * 0.34;
+        const fb = THEME.starFacetBaseRgb;
         const drawFacet = (p1, p2) => {
           const ux = p1[0] - x, uy = p1[1] - y, uz = -apexZ;
           const vx = p2[0] - x, vy = p2[1] - y, vz = -apexZ;
@@ -1113,9 +1259,9 @@
           const len = Math.hypot(nx, ny, nz) || 1;
           const ndotl = clamp((nx * lx + ny * ly + nz * lz) / len, 0, 1);
           const shade = 0.48 + 0.52 * ndotl;
-          const rC = Math.round(lerp(238, 255, shade));
-          const gC = Math.round(lerp(232, 255, shade));
-          const bC = Math.round(lerp(235, 255, shade));
+          const rC = Math.round(lerp(fb[0], 255, shade));
+          const gC = Math.round(lerp(fb[1], 255, shade));
+          const bC = Math.round(lerp(fb[2], 255, shade));
 
           ctx.beginPath();
           ctx.moveTo(x, y);
@@ -1134,9 +1280,6 @@
         ctx.restore();
       }
 
-      // =============================================================
-      // 6) Draw 5 Hero Shards (Lock-In Collision & 5-Arc Vortex Split)
-      // =============================================================
       function strokeSmoothTrail(pts) {
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
@@ -1154,6 +1297,7 @@
       }
 
       function drawHeroShards() {
+        const warmBlend = clamp(orbFill, 0, 1);
         for (let k = 0; k < 5; k++) {
           const h = heroShards[k];
           if (h.alpha <= 0.02) continue;
@@ -1162,13 +1306,13 @@
             const first = h.trail[0];
             const last = h.trail[h.trail.length - 1];
             const lg = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
-            lg.addColorStop(0, 'rgba(253, 214, 132, 0)');
-            lg.addColorStop(0.55, `rgba(255, 240, 198, ${(0.66 * h.alpha).toFixed(3)})`);
+            lg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0));
+            lg.addColorStop(0.55, rgbaLerp(THEME.streakCoreRgb, [255, 240, 198], warmBlend, 0.66 * h.alpha));
             lg.addColorStop(1, `rgba(255, 255, 255, ${(0.98 * h.alpha).toFixed(3)})`);
 
             ctx.save();
             strokeSmoothTrail(h.trail);
-            ctx.strokeStyle = `rgba(253, 214, 132, ${(0.30 * h.alpha).toFixed(3)})`;
+            ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0.30 * h.alpha);
             ctx.lineWidth = 4.6 * scaleUI;
             ctx.lineCap = 'round';
             ctx.stroke();
@@ -1182,11 +1326,10 @@
           const sz = 25 * scaleUI;
           ctx.save();
           ctx.globalAlpha = h.alpha;
-          ctx.drawImage(spGoldHero, h.x - sz * 0.5, h.y - sz * 0.5, sz, sz);
+          ctx.drawImage(spHero, h.x - sz * 0.5, h.y - sz * 0.5, sz, sz);
           ctx.restore();
         }
 
-        // Crisp Star Lock-In Collision Impact Flash Ring + 4-Point Lens Glint (~1.03s)
         if (starPulse > 0.01) {
           const r = lerp(8, 54, 1 - starPulse) * scaleUI;
           ctx.save();
@@ -1221,11 +1364,7 @@
         }
       }
 
-      // =============================================================
-      // 7) Update Physics & Render Firefly Stars + Petal Sparks
-      // =============================================================
       function updateAndDrawParticles(dt) {
-        // A) Incandescent petal sparks (Kopuş 0.0s..0.48s)
         for (let i = sparks.length - 1; i >= 0; i--) {
           const sp = sparks[i];
           sp.life += dt;
@@ -1253,9 +1392,10 @@
           ctx.restore();
         }
 
-        // B) 66 Warm White / Amber Firefly Stars
         if (mode === 'day') return;
 
+        const bay = getCrescentBayCenter();
+        const warmBlend = clamp(orbFill, 0, 1);
         const { ox, oy } = getOverscan();
         const wrapW = W + ox * 2;
         const wrapH = H + oy * 2;
@@ -1271,6 +1411,16 @@
           );
 
           if (mode === 'toNight' && f.inFlight) {
+            if (f.spawnedFromSun && animT < f.delay) {
+              const ang = crescentRot + f.spawnLocalAngle;
+              const R = orbRadius * scaleUI;
+              f.sx = orbX + Math.cos(ang) * R * 0.56;
+              f.sy = cy + Math.sin(ang) * R * 0.56;
+              f.x = f.sx;
+              f.y = f.sy;
+              f.alpha = 0;
+              continue;
+            }
             const u = clamp((animT - f.delay) / f.flightDur, 0, 1);
             const u2 = u * u, u3 = u2 * u;
             const h00 = 2 * u3 - 3 * u2 + 1;
@@ -1288,27 +1438,26 @@
             f.vy = (dh00 * f.sy + dh10 * f.m0y + dh01 * f.ty + dh11 * f.m1y) / f.flightDur;
 
             f.trail.push({ x: f.x, y: f.y });
-            if (f.trail.length > 5) f.trail.shift();
+            if (f.trail.length > 9) f.trail.shift();
 
-            f.alpha = lerp(f.startAlpha, twinkle, smoothstep(0, 0.16, u));
+            f.alpha = lerp(f.startAlpha, twinkle, smoothstep(0, 0.14, u));
             if (u >= 1) {
               f.inFlight = false;
               f.trail.length = 0;
             }
           } else if (mode === 'toDay' && f.inFlight) {
-            // HYPNOTIC SPIRAL VACUUM WITH LONG CURVED MOTION-BLUR STREAKS INTO MOVING ORB!
             const u = clamp((animT - f.delay) / f.flightDur, 0, 1);
             const eu = easeInOutCubic(u);
             const r = f.r0 * Math.pow(1 - eu, 1.32);
             const th = f.th0 + f.swirlTurn * Math.pow(u, 1.24);
 
-            f.x = orbX + Math.cos(th) * r;
-            f.y = cy + Math.sin(th) * r;
+            f.x = bay.x + Math.cos(th) * r;
+            f.y = bay.y + Math.sin(th) * r;
 
             f.trail.push({ x: f.x, y: f.y });
             if (f.trail.length > 16) f.trail.shift();
 
-            const vanish = 1 - smoothstep(0.84, 1.0, u);
+            const vanish = 1 - smoothstep(0.86, 1.0, u);
             f.alpha = f.startAlpha * vanish;
             if (u >= 1) {
               f.alpha = 0;
@@ -1332,31 +1481,29 @@
 
           if (f.alpha <= 0.02 || f.x < -42 || f.x > W + 42 || f.y < -42 || f.y > H + 42) continue;
 
-          // Long curved motion-blur streaks during spiral vacuum / burst
           if (f.inFlight && f.trail.length >= 2) {
             const first = f.trail[0];
             const last = f.trail[f.trail.length - 1];
             const distSq = (last.x - first.x) ** 2 + (last.y - first.y) ** 2;
             if (distSq > 6) {
               const tg = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
-              tg.addColorStop(0, 'rgba(253, 214, 132, 0)');
-              tg.addColorStop(0.55, f.amber
-                ? `rgba(253, 218, 138, ${(f.alpha * (mode === 'toDay' ? 0.56 : 0.34)).toFixed(3)})`
-                : `rgba(255, 248, 232, ${(f.alpha * (mode === 'toDay' ? 0.58 : 0.36)).toFixed(3)})`);
-              tg.addColorStop(1, f.amber
-                ? `rgba(255, 236, 178, ${(f.alpha * (mode === 'toDay' ? 0.94 : 0.68)).toFixed(3)})`
-                : `rgba(255, 255, 255, ${(f.alpha * (mode === 'toDay' ? 0.96 : 0.70)).toFixed(3)})`);
+              tg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, 0));
+              tg.addColorStop(0.55, f.accent
+                ? rgbaLerp(THEME.streakOuterRgb, [253, 218, 138], warmBlend, f.alpha * (mode === 'toDay' ? 0.58 : 0.48))
+                : rgbaLerp(THEME.streakCoreRgb, [255, 248, 232], warmBlend, f.alpha * (mode === 'toDay' ? 0.60 : 0.50)));
+              tg.addColorStop(1, f.accent
+                ? rgbaLerp(THEME.streakCoreRgb, [255, 236, 178], warmBlend, f.alpha * (mode === 'toDay' ? 0.94 : 0.84))
+                : `rgba(255, 255, 255, ${(f.alpha * (mode === 'toDay' ? 0.96 : 0.86)).toFixed(3)})`);
 
               ctx.save();
               strokeSmoothTrail(f.trail);
               ctx.lineCap = 'round';
-              if (mode === 'toDay') {
-                ctx.strokeStyle = `rgba(253, 214, 132, ${(f.alpha * 0.22).toFixed(3)})`;
-                ctx.lineWidth = 3.8 * scaleUI;
-                ctx.stroke();
-              }
+              ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmBlend, f.alpha * (mode === 'toDay' ? 0.22 : 0.16));
+              ctx.lineWidth = (mode === 'toDay' ? 3.8 : 2.8) * scaleUI;
+              ctx.stroke();
+
               ctx.strokeStyle = tg;
-              ctx.lineWidth = (mode === 'toDay' ? 1.85 : 1.15) * scaleUI;
+              ctx.lineWidth = (mode === 'toDay' ? 1.85 : 1.45) * scaleUI;
               ctx.stroke();
               ctx.restore();
             }
@@ -1371,9 +1518,6 @@
         }
       }
 
-      // =============================================================
-      // Main 60fps Choreographed Loop
-      // =============================================================
       let lastTs = null;
       function frame(ts) {
         const dt = lastTs === null ? 0.016 : clamp((ts - lastTs) / 1000, 0, 0.045);
@@ -1387,7 +1531,8 @@
         if (mode === 'day') {
           orbX = rightX;
           orbRadius = DAY_ORB_R;
-          eclipseAmt = 0;
+          orbFill = 1;
+          crescentRot = -Math.PI;
           skyDark = 0;
           starSolid = 0;
           starPulse = 0;
@@ -1401,7 +1546,8 @@
         } else if (mode === 'night') {
           orbX = leftX;
           orbRadius = NIGHT_ORB_R;
-          eclipseAmt = 1;
+          orbFill = 0;
+          crescentRot = 0;
           skyDark = 1;
           starSolid = 1;
           starPulse = Math.max(0, starPulse - dt * 2.4);
@@ -1410,22 +1556,20 @@
         } else if (mode === 'toNight') {
           animT += dt;
 
-          // Orb migrates smoothly right -> left (0.03s..0.85s), growing 38 -> 58 so Crescent overhangs!
-          const uMove = easeInOutCubic(clamp((animT - 0.03) / 0.82, 0, 1));
+          const uMove = easeInOutCubic(clamp((animT - 0.03) / 0.87, 0, 1));
           orbX = lerp(orbStartX, leftX, uMove);
           orbRadius = lerp(orbStartRadius, NIGHT_ORB_R, uMove);
 
-          // Kopuş centrifugal spin acceleration (0.0s..0.35s)
           rosetteRot += dt * (1.85 * (1 - smoothstep(0, 0.35, animT)));
 
-          // Eclipse Morphing (0.25s..0.85s)
-          const uEcl = clamp((animT - 0.25) / 0.60, 0, 1);
-          eclipseAmt = lerp(eclipseStart, 1, easeInOutCubic(uEcl));
+          const uDrain = clamp((animT - 0.09) / 0.51, 0, 1);
+          orbFill = lerp(orbStartFill, 0, easeInOutCubic(uDrain));
 
-          // Al Crimson velvety darkness descent (0.10s..0.88s)
-          skyDark = lerp(skyStart, 1, smoothstep(0.10, 0.88, animT));
+          const uSpin = clamp((animT - 0.22) / 0.68, 0, 1);
+          crescentRot = lerp(crescentStartRot, 0, easeInOutCubic(uSpin));
 
-          // 16 centrifugally flung petals + trailing incandescent sparks
+          skyDark = lerp(skyStart, 1, smoothstep(0.10, 0.90, animT));
+
           for (let i = 0; i < PETAL_COUNT; i++) {
             const p = petals[i];
             if (animT < p.detachDelay) {
@@ -1455,16 +1599,15 @@
             }
           }
 
-          // 5 Hero Star Shards: Outward fling (0.0..0.68s) -> Magnetic Collision & Lock-In (0.70..1.05s)
           for (let k = 0; k < 5; k++) {
             const h = heroShards[k];
-            if (animT < 0.68) {
-              const u1 = easeOutCubic(clamp(animT / 0.68, 0, 1));
+            if (animT < 0.70) {
+              const u1 = easeOutCubic(clamp((animT - 0.08) / 0.62, 0, 1));
               h.x = lerp(h.sx, h.peakX, u1);
               h.y = lerp(h.sy, h.peakY, u1);
-              h.alpha = smoothstep(0, 0.10, animT);
-            } else if (animT <= 1.06) {
-              const u2 = easeInOutCubic(clamp((animT - 0.68) / 0.38, 0, 1));
+              h.alpha = smoothstep(0.08, 0.18, animT);
+            } else if (animT <= 1.10) {
+              const u2 = easeInOutCubic(clamp((animT - 0.70) / 0.40, 0, 1));
               const inv = 1 - u2;
               const destX = starRestX + Math.cos(h.vertexAngle) * 10 * scaleUI * (1 - u2);
               const destY = cy + Math.sin(h.vertexAngle) * 10 * scaleUI * (1 - u2);
@@ -1476,13 +1619,12 @@
             }
             if (h.alpha > 0.02) {
               h.trail.push({ x: h.x, y: h.y });
-              if (h.trail.length > 10) h.trail.shift();
+              if (h.trail.length > 11) h.trail.shift();
             }
           }
 
-          // Star Lock-In Impact Flash & Elastic Punch (1.01s..1.18s)
-          if (animT >= 1.01) {
-            const uLock = clamp((animT - 1.01) / 0.17, 0, 1);
+          if (animT >= 1.05) {
+            const uLock = clamp((animT - 1.05) / 0.19, 0, 1);
             starSolid = smoothstep(0, 0.28, uLock);
             starPulse = Math.pow(1 - uLock, 1.6);
           } else {
@@ -1494,30 +1636,33 @@
             mode = 'night';
             orbX = leftX;
             orbRadius = NIGHT_ORB_R;
-            eclipseAmt = 1;
+            orbFill = 0;
+            crescentRot = 0;
             skyDark = 1;
             starSolid = 1;
           }
         } else if (mode === 'toDay') {
           animT += dt;
 
-          // Crescent glides smoothly left -> right (0.04s..0.76s), refining 58 -> 38 for the 16-petal crown
-          const uMove = easeInOutCubic(clamp((animT - 0.04) / 0.72, 0, 1));
+          const uMove = easeInOutCubic(clamp((animT - 0.04) / 0.76, 0, 1));
           orbX = lerp(orbStartX, rightX, uMove);
           orbRadius = lerp(orbStartRadius, DAY_ORB_R, uMove);
-          rosetteRot += dt * (0.48 * (1 - smoothstep(0.45, 1.12, animT)) + 0.06);
+          rosetteRot += dt * (0.48 * (1 - smoothstep(0.48, 1.18, animT)) + 0.06);
 
-          // 5-Pointed Star fractures immediately into 5 blazing orbiting light arcs (0.0s..0.60s)
+          const uSpin = clamp((animT - 0.05) / 0.64, 0, 1);
+          crescentRot = lerp(crescentStartRot, Math.PI, easeInOutCubic(uSpin));
+
+          const bay = getCrescentBayCenter();
           starSolid = starStart * (1 - smoothstep(0, 0.10, animT));
           for (let k = 0; k < 5; k++) {
             const h = heroShards[k];
-            const uArc = clamp(animT / 0.60, 0, 1);
+            const uArc = clamp(animT / 0.66, 0, 1);
             if (uArc < 1) {
               const eu = easeInOutCubic(uArc);
               const r = h.orbitR * (1 + 0.36 * Math.sin(uArc * Math.PI)) * (1 - eu);
               const th = h.orbitTh + uArc * Math.PI * 2.45;
-              h.x = orbX + Math.cos(th) * r;
-              h.y = cy + Math.sin(th) * r;
+              h.x = bay.x + Math.cos(th) * r;
+              h.y = bay.y + Math.sin(th) * r;
               h.alpha = smoothstep(0, 0.07, uArc) * (1 - smoothstep(0.84, 1.0, uArc));
               h.trail.push({ x: h.x, y: h.y });
               if (h.trail.length > 13) h.trail.shift();
@@ -1526,18 +1671,14 @@
             }
           }
 
-          // Luminous absorption glint as spiral ribbons slam into the Sun core (0.46s..0.82s)
-          const uAbs = clamp((animT - 0.46) / 0.36, 0, 1);
+          const uPour = clamp((animT - 0.28) / 0.64, 0, 1);
+          orbFill = lerp(orbStartFill, 1, easeInOutCubic(uPour));
+
+          const uAbs = clamp((animT - 0.54) / 0.38, 0, 1);
           absorbPulse = Math.sin(uAbs * Math.PI);
 
-          // Refill eclipse shadow back into full porcelain Sun sphere (0.44s..0.92s)
-          const uRefill = clamp((animT - 0.44) / 0.48, 0, 1);
-          eclipseAmt = lerp(eclipseStart, 0, easeInOutCubic(uRefill));
+          skyDark = lerp(skyStart, 0, smoothstep(0.52, 1.18, animT));
 
-          // Expanding warm daylight pushes Al crimson out (0.46s..1.10s)
-          skyDark = lerp(skyStart, 0, smoothstep(0.46, 1.10, animT));
-
-          // 16 Selçuklu/Cumhuriyet geometric petals sequentially spring-bloom (0.50s..1.10s)
           for (let i = 0; i < PETAL_COUNT; i++) {
             const p = petals[i];
             const uB = clamp((animT - p.rebloomDelay) / 0.32, 0, 1);
@@ -1548,16 +1689,14 @@
             mode = 'day';
             orbX = rightX;
             orbRadius = DAY_ORB_R;
-            eclipseAmt = 0;
+            orbFill = 1;
+            crescentRot = -Math.PI;
             skyDark = 0;
             starSolid = 0;
             absorbPulse = 0;
           }
         }
 
-        // =============================================================
-        // Unified Layered Render Order (Zero Borders, Pure Tactile Depth)
-        // =============================================================
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         drawSeamlessSurface();
@@ -1568,7 +1707,7 @@
 
         if (starSolid > 0.01) {
           const lockScale = mode === 'toNight'
-            ? easeOutBack(clamp((animT - 1.01) / 0.19, 0, 1))
+            ? easeOutBack(clamp((animT - 1.05) / 0.19, 0, 1))
             : lerp(0.75, 1.0, starSolid);
           draw3DTurkishStar(starRestX, cy, 27 * scaleUI, starSolid, lockScale);
         }
@@ -1578,7 +1717,6 @@
         requestAnimationFrame(frame);
       }
 
-      // Events
       window.addEventListener('pointermove', (e) => {
         ptrX = clamp((e.clientX / Math.max(1, W) - 0.5) * 2, -1, 1);
         ptrY = clamp((e.clientY / Math.max(1, H) - 0.5) * 2, -1, 1);
