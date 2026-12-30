@@ -1,0 +1,43 @@
+{
+  "name": "al-tutulma-toggle",
+  "version": "2.0.0",
+  "description": "Türk Bayrağı Ay-Yıldız ve 16 yapraklı Selçuklu/Cumhuriyet güneş rozetinden ilham alan, sıfır bağımlılıklı, yüksek özelleştirilebilir 3B gece-gündüz Web Component ve React bileşeni.",
+  "type": "module",
+  "main": "./kit/al-tutulma-toggle.js",
+  "module": "./kit/al-tutulma-toggle.js",
+  "types": "./kit/al-tutulma-toggle.d.ts",
+  "exports": {
+    ".": {
+      "types": "./kit/al-tutulma-toggle.d.ts",
+      "import": "./kit/al-tutulma-toggle.js",
+      "default": "./kit/al-tutulma-toggle.js"
+    },
+    "./global": "./kit/al-tutulma-toggle.global.js",
+    "./react": {
+      "types": "./kit/AlTutulmaToggle.tsx",
+      "import": "./kit/AlTutulmaToggle.tsx"
+    }
+  },
+  "files": [
+    "kit/",
+    "README.md"
+  ],
+  "keywords": [
+    "theme-toggle",
+    "dark-mode",
+    "web-component",
+    "ay-yildiz",
+    "turkish-flag",
+    "canvas-3d",
+    "react",
+    "vue",
+    "zero-dependency"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hamp2938/ay-yildiz-theme-toggle.git"
+  },
+  "homepage": "https://github.com/hamp2938/ay-yildiz-theme-toggle#readme",
+  "license": "MIT",
+  "sideEffects": true
+}
