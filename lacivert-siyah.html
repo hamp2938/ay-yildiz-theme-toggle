@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Al Tutulma — 3B Lacivert-Siyah &amp; Akkor Güneş</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #F5F0E8;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #stage-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+    #toggle-hitbox {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 280px;
+      height: 140px;
+      transform: translate(-50%, -50%);
+      border: 0;
+      padding: 0;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+      outline: none;
+      border-radius: 9999px;
+    }
+    #toggle-hitbox:focus-visible {
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.72);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage-canvas"></canvas>
+  <button
+    id="toggle-hitbox"
+    type="button"
+    role="switch"
+    aria-checked="false"
+    aria-label="Gündüz Akkor Güneş ve Lacivert-Siyah gece modu geçişi"
+  ></button>
+
+  <script>
+    (() => {
+      // =============================================================
+      // PALETTE: LACİVERT-SİYAH (#0E2654 gece laciverti -> #02050D vinyet)
+      // =============================================================
+      const THEME = {
+        marbleTop: '#FAF6EF',
+        marbleMid: '#F5F0E8',
+        marbleBot: '#EAE1D3',
+        grooveDayTop: '#E4DBCD',
+        grooveDayBot: '#F3EDE3',
+        nightCenter: '#0E2654',
+        nightMid: '#07132E',
+        nightEdge: '#02050D',
+        featherMidRgb: [10, 26, 62],
+        featherEdgeRgb: [2, 5, 13],
+        grooveNightTop: '#020610',
+        grooveNightBot: '#0D1E42',
+        grooveNightLipRgb: [142, 194, 255],
+        grooveNightInnerGlowRgb: [42, 108, 216],
+        domeNightMidRgb: [242, 246, 252],
+        crescentBounceRgb: [204, 220, 242],
+        crescentWallTopRgb: [224, 236, 252],
+        crescentWallMidRgb: [128, 158, 206],
+        crescentWallBotRgb: [32, 52, 92],
+        castNightRgb: [1, 4, 12],
+        starWallColor: '#B2C6E2',
+        streakOuterRgb: [158, 210, 255],
+        streakCoreRgb: [236, 246, 255],
+        starTintA: '244, 250, 255',
+        starTintB: '166, 214, 255',
+        starTintC: '198, 226, 255',
+      };
+
+      const canvas = document.getElementById('stage-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const hitbox = document.getElementById('toggle-hitbox');
+
+      const orbBuf = document.createElement('canvas');
+      const orbCtx = orbBuf.getContext('2d');
+      const rimBuf = document.createElement('canvas');
+      const rimCtx = rimBuf.getContext('2d');
+      const shdBuf = document.createElement('canvas');
+      const shdCtx = shdBuf.getContext('2d');
+      const BUF_CSS = 188;
+
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOutCubic = (t) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const easeOutBack = (t) => {
+        const c1 = 1.75;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+      const rgbaLerp = (c1, c2, t, alpha) => {
+        const r = Math.round(lerp(c1[0], c2[0], t));
+        const g = Math.round(lerp(c1[1], c2[1], t));
+        const b = Math.round(lerp(c1[2], c2[2], t));
+        return alpha === undefined
+          ? `rgb(${r},${g},${b})`
+          : `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+      };
+
+      function buildStarSprite({ coreR, haloR, ringR, ringAlpha, spikeLen, tintRgb }) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const g = c.getContext('2d');
+        const m = 32;
+
+        const rad = g.createRadialGradient(m, m, 0.3, m, m, haloR);
+        rad.addColorStop(0, 'rgba(255,255,255,1)');
+        rad.addColorStop(0.20, 'rgba(248,252,255,0.88)');
+        rad.addColorStop(0.42, `rgba(${tintRgb},0.38)`);
+        rad.addColorStop(0.72, `rgba(${tintRgb},0.10)`);
+        rad.addColorStop(1, `rgba(${tintRgb},0)`);
+        g.fillStyle = rad;
+        g.beginPath();
+        g.arc(m, m, haloR, 0, Math.PI * 2);
+        g.fill();
+
+        if (ringR > 0 && ringAlpha > 0) {
+          g.save();
+          g.strokeStyle = `rgba(${tintRgb},${ringAlpha})`;
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(m, m, ringR, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
+
+        if (spikeLen > 0) {
+          const drawSpike = (angle) => {
+            g.save();
+            g.translate(m, m);
+            g.rotate(angle);
+            const lg = g.createLinearGradient(-spikeLen, 0, spikeLen, 0);
+            lg.addColorStop(0, `rgba(${tintRgb},0)`);
+            lg.addColorStop(0.32, `rgba(${tintRgb},0.36)`);
+            lg.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+            lg.addColorStop(0.68, `rgba(${tintRgb},0.36)`);
+            lg.addColorStop(1, `rgba(${tintRgb},0)`);
+            g.strokeStyle = lg;
+            g.lineWidth = 1.3;
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(-spikeLen, 0);
+            g.lineTo(spikeLen, 0);
+            g.stroke();
+            g.restore();
+          };
+          drawSpike(0);
+          drawSpike(Math.PI * 0.5);
+        }
+
+        g.fillStyle = '#FFFFFF';
+        g.beginPath();
+        g.arc(m, m, coreR, 0, Math.PI * 2);
+        g.fill();
+        return c;
+      }
+
+      const spWarmWhite = buildStarSprite({ coreR: 2.5, haloR: 15, ringR: 11, ringAlpha: 0.18, spikeLen: 12, tintRgb: THEME.starTintA });
+      const spAccent    = buildStarSprite({ coreR: 2.4, haloR: 16, ringR: 12, ringAlpha: 0.22, spikeLen: 11, tintRgb: THEME.starTintB });
+      const spHero      = buildStarSprite({ coreR: 3.2, haloR: 19, ringR: 15, ringAlpha: 0.26, spikeLen: 24, tintRgb: THEME.starTintB });
+      const spMicro     = buildStarSprite({ coreR: 2.0, haloR: 12, ringR: 8.5, ringAlpha: 0.14, spikeLen: 0, tintRgb: THEME.starTintC });
+
+      let W = 800, H = 500, dpr = 1;
+      let cx = 400, cy = 250;
+      let scaleUI = 1;
+      let pillW = 248, pillH = 104, pillR = 52;
+      let leftX = 328, rightX = 472;
+      let starRestX = 428;
+
+      let ptrX = 0, ptrY = 0;
+      let smoothPtrX = 0, smoothPtrY = 0;
+
+      const DAY_ORB_R = 38;
+      const NIGHT_ORB_R = 58;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(1, window.innerWidth);
+        H = Math.max(1, window.innerHeight);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+
+        orbBuf.width = rimBuf.width = shdBuf.width = Math.round(BUF_CSS * dpr);
+        orbBuf.height = rimBuf.height = shdBuf.height = Math.round(BUF_CSS * dpr);
+
+        cx = W * 0.5;
+        cy = H * 0.5;
+        scaleUI = clamp(Math.min(W / 380, H / 260), 0.72, 1.15);
+        pillW = 248 * scaleUI;
+        pillH = 104 * scaleUI;
+        pillR = pillH * 0.5;
+        leftX = cx - 72 * scaleUI;
+        rightX = cx + 72 * scaleUI;
+        starRestX = leftX + 100 * scaleUI;
+
+        hitbox.style.width = `${Math.round(pillW + 58 * scaleUI)}px`;
+        hitbox.style.height = `${Math.round(pillH + 58 * scaleUI)}px`;
+      }
+
+      let mode = 'day';
+      let animT = 0;
+      let clockSec = 0;
+
+      const DUR_TO_NIGHT = 1.22;
+      const DUR_TO_DAY   = 1.16;
+
+      let orbX = 0;
+      let orbStartX = 0;
+      let orbRadius = DAY_ORB_R;
+      let orbStartRadius = DAY_ORB_R;
+      let eclipseAmt = 0;
+      let eclipseStart = 0;
+      let skyDark = 0;
+      let skyStart = 0;
+      let starSolid = 0;
+      let starStart = 0;
+      let starPulse = 0;
+      let absorbPulse = 0;
+      let rosetteRot = 0;
+
+      const PETAL_COUNT = 16;
+      const petals = Array.from({ length: PETAL_COUNT }, (_, i) => {
+        const isPrimary = i % 2 === 0;
+        const baseAngle = (i * Math.PI * 2) / PETAL_COUNT;
+        return {
+          i,
+          isPrimary,
+          baseAngle,
+          detached: false,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          angle: baseAngle,
+          angVel: 0,
+          alpha: 1,
+          bloom: 1,
+          startBloom: 1,
+          detachDelay: (i % 4) * 0.020 + (isPrimary ? 0 : 0.016),
+          rebloomDelay: 0.50 + (i / PETAL_COUNT) * 0.28,
+        };
+      });
+
+      const STAR_ANGLES = [0, 1, 2, 3, 4].map((k) => Math.PI + (k * Math.PI * 2) / 5);
+      const heroShards = Array.from({ length: 5 }, (_, k) => ({
+        k,
+        vertexAngle: STAR_ANGLES[k],
+        x: 0,
+        y: 0,
+        trail: [],
+        sx: 0, sy: 0,
+        peakX: 0, peakY: 0,
+        ctrlX: 0, ctrlY: 0,
+        orbitR: 28,
+        orbitTh: STAR_ANGLES[k],
+        alpha: 0,
+      }));
+
+      const COLS = 11;
+      const ROWS = 6;
+      const FIREFLY_COUNT = COLS * ROWS;
+
+      function getOverscan() {
+        return { ox: Math.max(W * 0.20, 90), oy: Math.max(H * 0.22, 75) };
+      }
+
+      function sampleFireflyFlow(x, y, t, depth) {
+        const nx = (x / W) * Math.PI * 2.0;
+        const ny = (y / H) * Math.PI * 1.8;
+        const vx =
+          Math.cos(ny + t * 0.22) * Math.sin(nx * 0.85 - t * 0.16) * 11.5 +
+          Math.cos(ny * 1.6 - nx * 0.5 + t * 0.28) * 6.5 +
+          Math.sin(t * 0.14 + ny * 0.5) * 3.8;
+        const vy =
+          -Math.sin(ny + t * 0.22) * Math.cos(nx * 0.85 - t * 0.16) * 9.8 +
+          Math.sin(nx * 1.5 + ny * 0.5 - t * 0.25) * 6.5 +
+          Math.cos(t * 0.12 + nx * 0.5) * 3.2;
+        return { vx: vx * depth, vy: vy * depth };
+      }
+
+      const fireflies = Array.from({ length: FIREFLY_COUNT }, (_, i) => {
+        const roll = (i * 19) % 100;
+        let sprite, size, depth, isAccent = false;
+        if (roll < 14) {
+          sprite = spHero;
+          size = 22 + (i % 3) * 3.0;
+          depth = 1.15;
+          isAccent = true;
+        } else if (roll < 48) {
+          sprite = spWarmWhite;
+          size = 15 + (i % 4) * 1.9;
+          depth = 0.94;
+        } else if (roll < 74) {
+          sprite = spAccent;
+          size = 14.5 + (i % 3) * 2.1;
+          depth = 0.86;
+          isAccent = true;
+        } else {
+          sprite = spMicro;
+          size = 9.5 + (i % 4) * 1.5;
+          depth = 0.58;
+          isAccent = true;
+        }
+
+        return {
+          x: 0, y: 0, vx: 0, vy: 0,
+          sx: 0, sy: 0, tx: 0, ty: 0,
+          m0x: 0, m0y: 0, m1x: 0, m1y: 0,
+          r0: 0, th0: 0, swirlTurn: 0,
+          trail: [],
+          heading: Math.random() * Math.PI * 2,
+          depth,
+          personalSpeed: (5.2 + Math.random() * 6.0) * depth,
+          turnFreq: 0.26 + Math.random() * 0.38,
+          turnPhase: Math.random() * Math.PI * 2,
+          delay: 0,
+          flightDur: 0.65,
+          startAlpha: 0,
+          alpha: 0,
+          inFlight: false,
+          sprite,
+          size,
+          accent: isAccent,
+          phase: Math.random() * Math.PI * 2,
+          tw1: 0.95 + Math.random() * 1.35,
+          tw2: 2.0 + Math.random() * 1.8,
+        };
+      });
+
+      const sparks = [];
+
+      function generateScatteredSky() {
+        const order = Array.from({ length: FIREFLY_COUNT }, (_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+        }
+        const { ox, oy } = getOverscan();
+        const cellW = (W + ox * 2) / COLS;
+        const cellH = (H + oy * 2) / ROWS;
+        return order.map((idx) => ({
+          x: -ox + ((idx % COLS) + 0.14 + Math.random() * 0.72) * cellW,
+          y: -oy + (Math.floor(idx / COLS) + 0.14 + Math.random() * 0.72) * cellH,
+        }));
+      }
+
+      function startDayToNight() {
+        mode = 'toNight';
+        animT = 0;
+        hitbox.setAttribute('aria-checked', 'true');
+
+        orbStartX = orbX;
+        orbStartRadius = orbRadius;
+        eclipseStart = eclipseAmt;
+        skyStart = skyDark;
+        starStart = starSolid;
+        starPulse = 0;
+        absorbPulse = 0;
+
+        for (let i = 0; i < PETAL_COUNT; i++) {
+          const p = petals[i];
+          const worldAngle = p.baseAngle + rosetteRot;
+          const rootR = (p.isPrimary ? 28 : 26) * scaleUI;
+          p.x = orbX + Math.cos(worldAngle) * rootR;
+          p.y = cy + Math.sin(worldAngle) * rootR;
+          p.angle = worldAngle;
+          const speed = (290 + Math.random() * 260) * scaleUI;
+          const tangent = (i % 2 === 0 ? 1 : -1) * 0.34;
+          p.vx = Math.cos(worldAngle + tangent) * speed + (105 + Math.random() * 85) * scaleUI;
+          p.vy = Math.sin(worldAngle + tangent) * speed;
+          p.angVel = (i % 2 === 0 ? 1 : -1) * (4.4 + Math.random() * 5.0);
+          p.startBloom = clamp(p.bloom, 0.15, 1);
+          p.alpha = p.startBloom;
+          p.detached = true;
+        }
+
+        for (let k = 0; k < 5; k++) {
+          const h = heroShards[k];
+          const a = h.vertexAngle;
+          h.sx = orbX + Math.cos(a) * 30 * scaleUI;
+          h.sy = cy + Math.sin(a) * 30 * scaleUI;
+          const flingDist = (132 + (k % 2) * 34) * scaleUI;
+          const flingAngle = a + 0.58;
+          h.peakX = starRestX + Math.cos(flingAngle) * flingDist;
+          h.peakY = cy + Math.sin(flingAngle) * flingDist * 0.86;
+          h.ctrlX = starRestX + Math.cos(a + 1.08) * (flingDist * 1.12);
+          h.ctrlY = cy + Math.sin(a + 1.08) * (flingDist * 0.94);
+          h.x = h.sx;
+          h.y = h.sy;
+          h.trail.length = 0;
+          h.alpha = 1;
+        }
+
+        const targets = generateScatteredSky();
+        for (let i = 0; i < FIREFLY_COUNT; i++) {
+          const f = fireflies[i];
+          const fresh = f.alpha < 0.05 && !f.inFlight;
+          f.delay = 0.04 + (i % 10) * 0.018;
+          f.flightDur = 0.78 + (i % 5) * 0.035;
+
+          if (fresh) {
+            const a = (i / FIREFLY_COUNT) * Math.PI * 2 + Math.random() * 0.4;
+            const r = (22 + Math.random() * 28) * scaleUI;
+            f.sx = orbX + Math.cos(a) * r;
+            f.sy = cy + Math.sin(a) * r;
+            f.x = f.sx;
+            f.y = f.sy;
+            f.vx = 0;
+            f.vy = 0;
+            f.startAlpha = 0;
+            f.trail.length = 0;
+          } else {
+            f.sx = f.x;
+            f.sy = f.y;
+            f.startAlpha = f.alpha;
+          }
+
+          f.tx = targets[i].x;
+          f.ty = targets[i].y;
+          const dx = f.tx - f.sx;
+          const dy = f.ty - f.sy;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len, ny = dx / len;
+          const side = i % 2 === 0 ? 1 : -1;
+
+          f.heading = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.1;
+          const tArrive = clockSec + f.delay + f.flightDur;
+          const flow = sampleFireflyFlow(f.tx, f.ty, tArrive, f.depth);
+          const endVx = flow.vx + Math.cos(f.heading) * f.personalSpeed;
+          const endVy = flow.vy + Math.sin(f.heading) * f.personalSpeed;
+
+          const curveAmp = Math.min(len * 0.38, 72 * scaleUI);
+          f.m0x = dx * 1.25 + nx * side * curveAmp;
+          f.m0y = dy * 1.25 + ny * side * curveAmp;
+          f.m1x = endVx * f.flightDur;
+          f.m1y = endVy * f.flightDur;
+          f.inFlight = true;
+        }
+      }
+
+      function startNightToDay() {
+        const wasFormingStar = mode === 'toNight' && starSolid < 0.35;
+        mode = 'toDay';
+        animT = 0;
+        hitbox.setAttribute('aria-checked', 'false');
+
+        orbStartX = orbX;
+        orbStartRadius = orbRadius;
+        eclipseStart = eclipseAmt;
+        skyStart = skyDark;
+        starStart = starSolid;
+        starPulse = 0;
+        absorbPulse = 0;
+
+        for (let i = 0; i < PETAL_COUNT; i++) {
+          const p = petals[i];
+          p.detached = false;
+          p.bloom = 0;
+          p.alpha = 1;
+        }
+
+        for (let k = 0; k < 5; k++) {
+          const h = heroShards[k];
+          if (!wasFormingStar) {
+            const a = h.vertexAngle;
+            h.x = starRestX + Math.cos(a) * 19 * scaleUI;
+            h.y = cy + Math.sin(a) * 19 * scaleUI;
+          }
+          h.orbitR = Math.max(14 * scaleUI, Math.hypot(h.x - orbX, h.y - cy));
+          h.orbitTh = Math.atan2(h.y - cy, h.x - orbX);
+          h.trail.length = 0;
+          h.alpha = 1;
+        }
+
+        const maxDiag = Math.hypot(W, H) || 700;
+        for (let i = 0; i < FIREFLY_COUNT; i++) {
+          const f = fireflies[i];
+          const dx = f.x - orbX;
+          const dy = f.y - cy;
+          f.r0 = Math.hypot(dx, dy);
+          f.th0 = Math.atan2(dy, dx);
+          const rNorm = clamp(f.r0 / (maxDiag * 0.62), 0, 1);
+          f.delay = (1 - rNorm) * 0.08;
+          f.flightDur = 0.52 + rNorm * 0.14;
+          f.swirlTurn = Math.PI * (1.18 + rNorm * 0.68);
+          f.startAlpha = Math.max(f.alpha, 0.72);
+          f.trail.length = 0;
+          f.inFlight = true;
+        }
+      }
+
+      function toggle() {
+        if (mode === 'day' || mode === 'toDay') startDayToNight();
+        else startNightToDay();
+      }
+
+      function pillPath(c, x, y, w, h, skipBegin = false) {
+        const r = h * 0.5;
+        if (!skipBegin) c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.arc(x + w - r, y + r, r, -Math.PI * 0.5, Math.PI * 0.5);
+        c.lineTo(x + r, y + h);
+        c.arc(x + r, y + r, r, Math.PI * 0.5, Math.PI * 1.5);
+        c.closePath();
+      }
+
+      function drawSeamlessSurface() {
+        const maxR = Math.hypot(W, H) * 0.88;
+        const farR = Math.hypot(Math.max(orbX, W - orbX), Math.max(cy, H - cy)) + 16;
+
+        const paintMarble = () => {
+          const g = ctx.createRadialGradient(
+            cx - W * 0.16, cy - H * 0.22, 20,
+            cx, cy, maxR
+          );
+          g.addColorStop(0, THEME.marbleTop);
+          g.addColorStop(0.52, THEME.marbleMid);
+          g.addColorStop(1, THEME.marbleBot);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+
+          const sunGlow = ctx.createRadialGradient(
+            rightX, cy, 8,
+            rightX, cy, Math.max(W, H) * 0.44
+          );
+          sunGlow.addColorStop(0, 'rgba(255, 250, 232, 0.72)');
+          sunGlow.addColorStop(0.42, 'rgba(255, 245, 218, 0.24)');
+          sunGlow.addColorStop(1, 'rgba(255, 245, 218, 0)');
+          ctx.fillStyle = sunGlow;
+          ctx.fillRect(0, 0, W, H);
+        };
+
+        const paintNight = () => {
+          const glowX = lerp(orbX, cx - 16 * scaleUI, 0.45);
+          const g = ctx.createRadialGradient(glowX, cy, 10, cx, cy, maxR * 0.78);
+          g.addColorStop(0, THEME.nightCenter);
+          g.addColorStop(0.48, THEME.nightMid);
+          g.addColorStop(1, THEME.nightEdge);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+        };
+
+        if (mode === 'day') {
+          paintMarble();
+        } else if (mode === 'night') {
+          paintNight();
+        } else if (mode === 'toNight') {
+          paintNight();
+          const uClose = smoothstep(0.08, 0.88, animT);
+          const dayRad = Math.max(0, (1 - uClose) * farR);
+          const fadeOut = 1 - smoothstep(0.84, 1.0, uClose);
+          if (dayRad > 1 && fadeOut > 0.01) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(orbX, cy, dayRad, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.globalAlpha = fadeOut;
+            paintMarble();
+
+            const feather = ctx.createRadialGradient(
+              orbX, cy, Math.max(0.5, dayRad * 0.48),
+              orbX, cy, Math.max(1, dayRad)
+            );
+            const fMid = THEME.featherMidRgb;
+            const fEdge = THEME.featherEdgeRgb;
+            const edgeStrength = smoothstep(0, 0.25, uClose);
+            feather.addColorStop(0, `rgba(${fMid[0]},${fMid[1]},${fMid[2]},0)`);
+            feather.addColorStop(0.68, `rgba(${fMid[0]},${fMid[1]},${fMid[2]},${(0.46 * edgeStrength).toFixed(3)})`);
+            feather.addColorStop(1, `rgba(${fEdge[0]},${fEdge[1]},${fEdge[2]},${(0.92 * edgeStrength).toFixed(3)})`);
+            ctx.fillStyle = feather;
+            ctx.fillRect(0, 0, W, H);
+            ctx.restore();
+          }
+        } else if (mode === 'toDay') {
+          paintNight();
+          const uOpen = smoothstep(0.46, 1.10, animT);
+          const openRad = easeOutCubic(uOpen) * farR * 1.08;
+          if (openRad > 1) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(orbX, cy, openRad, 0, Math.PI * 2);
+            ctx.clip();
+            paintMarble();
+            ctx.restore();
+
+            const rimA = Math.sin(uOpen * Math.PI);
+            if (rimA > 0.01) {
+              const halo = ctx.createRadialGradient(
+                orbX, cy, Math.max(0.5, openRad * 0.76),
+                orbX, cy, Math.max(1, openRad * 1.06)
+              );
+              halo.addColorStop(0, 'rgba(255, 248, 224, 0)');
+              halo.addColorStop(0.62, `rgba(255, 238, 192, ${(0.48 * rimA).toFixed(3)})`);
+              halo.addColorStop(0.86, `rgba(255, 252, 242, ${(0.68 * rimA).toFixed(3)})`);
+              halo.addColorStop(1, 'rgba(255, 232, 175, 0)');
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(orbX, cy, openRad * 1.06, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      function drawNeumorphicGroove() {
+        const gx = cx - pillW * 0.5;
+        const gy = cy - pillH * 0.5;
+        const d = skyDark;
+
+        ctx.save();
+        pillPath(ctx, gx, gy, pillW, pillH);
+        const lipAlpha = lerp(0.86, 0.24, d);
+        ctx.strokeStyle = rgbaLerp([255, 253, 248], THEME.grooveNightLipRgb, d, lipAlpha);
+        ctx.lineWidth = 1.8 * scaleUI;
+        ctx.shadowColor = rgbaLerp([255, 253, 248], THEME.grooveNightLipRgb, d, lerp(0.72, 0.18, d));
+        ctx.shadowBlur = 4 * scaleUI * dpr;
+        ctx.shadowOffsetX = 1.6 * scaleUI * dpr;
+        ctx.shadowOffsetY = 2.4 * scaleUI * dpr;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        pillPath(ctx, gx, gy, pillW, pillH);
+        ctx.clip();
+
+        const dayG = ctx.createLinearGradient(0, gy, 0, gy + pillH);
+        dayG.addColorStop(0, THEME.grooveDayTop);
+        dayG.addColorStop(1, THEME.grooveDayBot);
+        ctx.fillStyle = dayG;
+        ctx.fillRect(gx - 2, gy - 2, pillW + 4, pillH + 4);
+
+        if (d > 0.005) {
+          ctx.globalAlpha = d;
+          const nightG = ctx.createLinearGradient(0, gy, 0, gy + pillH);
+          nightG.addColorStop(0, THEME.grooveNightTop);
+          nightG.addColorStop(1, THEME.grooveNightBot);
+          ctx.fillStyle = nightG;
+          ctx.fillRect(gx - 2, gy - 2, pillW + 4, pillH + 4);
+          ctx.globalAlpha = 1;
+        }
+
+        const dayGlowA = 0.42 * (1 - d);
+        const nightGlowA = 0.24 * d;
+        if (dayGlowA > 0.01) {
+          const wallGlow = ctx.createRadialGradient(orbX, cy, 4, orbX, cy, pillH * 0.96);
+          wallGlow.addColorStop(0, `rgba(255, 242, 200, ${dayGlowA.toFixed(3)})`);
+          wallGlow.addColorStop(1, 'rgba(255, 242, 200, 0)');
+          ctx.fillStyle = wallGlow;
+          ctx.fillRect(gx, gy, pillW, pillH);
+        }
+        if (nightGlowA > 0.01) {
+          const nGlow = ctx.createRadialGradient(orbX, cy, 4, orbX, cy, pillH * 1.0);
+          const gRgb = THEME.grooveNightInnerGlowRgb;
+          const tRgb = THEME.crescentWallTopRgb;
+          nGlow.addColorStop(0, `rgba(${tRgb[0]},${tRgb[1]},${tRgb[2]},${nightGlowA.toFixed(3)})`);
+          nGlow.addColorStop(0.55, `rgba(${gRgb[0]},${gRgb[1]},${gRgb[2]},${(0.20 * d).toFixed(3)})`);
+          nGlow.addColorStop(1, `rgba(${gRgb[0]},${gRgb[1]},${gRgb[2]},0)`);
+          ctx.fillStyle = nGlow;
+          ctx.fillRect(gx, gy, pillW, pillH);
+        }
+
+        const pad = 0.6;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(gx - 90, gy - 90, pillW + 180, pillH + 180);
+        pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
+        ctx.shadowColor = rgbaLerp([118, 98, 76], THEME.castNightRgb, d, lerp(0.46, 0.90, d));
+        ctx.shadowBlur = 20 * scaleUI * dpr;
+        ctx.shadowOffsetX = (5 - smoothPtrX * 2) * scaleUI * dpr;
+        ctx.shadowOffsetY = (10.5 - smoothPtrY * 2) * scaleUI * dpr;
+        ctx.fillStyle = '#000000';
+        ctx.fill('evenodd');
+        ctx.restore();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(gx - 70, gy - 70, pillW + 140, pillH + 140);
+        pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
+        ctx.shadowColor = rgbaLerp([96, 78, 58], THEME.castNightRgb, d, lerp(0.30, 0.74, d));
+        ctx.shadowBlur = 7 * scaleUI * dpr;
+        ctx.shadowOffsetX = 2 * scaleUI * dpr;
+        ctx.shadowOffsetY = 4 * scaleUI * dpr;
+        ctx.fillStyle = '#000000';
+        ctx.fill('evenodd');
+        ctx.restore();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(gx - 70, gy - 70, pillW + 140, pillH + 140);
+        pillPath(ctx, gx - pad, gy - pad, pillW + pad * 2, pillH + pad * 2, true);
+        ctx.shadowColor = rgbaLerp([255, 253, 248], THEME.grooveNightLipRgb, d, lerp(0.92, 0.30, d));
+        ctx.shadowBlur = 11 * scaleUI * dpr;
+        ctx.shadowOffsetX = -3.2 * scaleUI * dpr;
+        ctx.shadowOffsetY = -5.5 * scaleUI * dpr;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill('evenodd');
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawSingleFacetedPetal(x, y, angle, length, width, isPrimary, alpha) {
+        if (alpha <= 0.01 || length <= 1) return;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = rgbaLerp([96, 74, 48], THEME.castNightRgb, skyDark, lerp(0.28, 0.46, skyDark));
+        ctx.shadowBlur = 9 * scaleUI * dpr;
+        ctx.shadowOffsetX = (3.8 - smoothPtrX * 2.2) * scaleUI * dpr;
+        ctx.shadowOffsetY = (7.2 - smoothPtrY * 2.2) * scaleUI * dpr;
+        ctx.beginPath();
+        ctx.moveTo(length * 0.06, 0);
+        ctx.lineTo(length * 0.38, -width * 0.44);
+        ctx.lineTo(length * 0.94, 0);
+        ctx.lineTo(length * 0.38, width * 0.44);
+        ctx.closePath();
+        ctx.fillStyle = '#E8D5AE';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+
+        const gTop = ctx.createLinearGradient(0, -width * 0.5, length, 0);
+        if (isPrimary) {
+          gTop.addColorStop(0, '#FFFFFF');
+          gTop.addColorStop(0.55, '#FFF8DF');
+          gTop.addColorStop(1, '#FDE08B');
+        } else {
+          gTop.addColorStop(0, '#FFFDF7');
+          gTop.addColorStop(0.60, '#FEF0C4');
+          gTop.addColorStop(1, '#F5C768');
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(length * 0.38, -width * 0.52);
+        ctx.lineTo(length, 0);
+        ctx.closePath();
+        ctx.fillStyle = gTop;
+        ctx.fill();
+
+        const gBot = ctx.createLinearGradient(0, width * 0.5, length, 0);
+        if (isPrimary) {
+          gBot.addColorStop(0, '#F5DEB0');
+          gBot.addColorStop(0.55, '#E6BA62');
+          gBot.addColorStop(1, '#CC8E2C');
+        } else {
+          gBot.addColorStop(0, '#EED29E');
+          gBot.addColorStop(0.60, '#DAA447');
+          gBot.addColorStop(1, '#BE7E23');
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(length, 0);
+        ctx.lineTo(length * 0.38, width * 0.52);
+        ctx.closePath();
+        ctx.fillStyle = gBot;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.lineWidth = 0.85 * scaleUI;
+        ctx.beginPath();
+        ctx.moveTo(2 * scaleUI, 0);
+        ctx.lineTo(length * 0.94, 0);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawAttachedAndFlyingPetals() {
+        for (let pass = 0; pass < 2; pass++) {
+          const wantPrimary = pass === 1;
+          for (let i = 0; i < PETAL_COUNT; i++) {
+            const p = petals[i];
+            if (p.isPrimary !== wantPrimary) continue;
+
+            if (!p.detached) {
+              if (p.bloom <= 0.01) continue;
+              const angle = p.baseAngle + rosetteRot;
+              const rootR = (p.isPrimary ? 28 : 26) * scaleUI;
+              const len = (p.isPrimary ? 40 : 32) * scaleUI * p.bloom;
+              const wid = (p.isPrimary ? 16 : 13) * scaleUI * clamp(p.bloom, 0, 1.15);
+              const px = orbX + Math.cos(angle) * rootR;
+              const py = cy + Math.sin(angle) * rootR;
+              drawSingleFacetedPetal(px, py, angle, len, wid, p.isPrimary, clamp(p.bloom, 0, 1));
+            } else if (p.alpha > 0.02) {
+              const len = (p.isPrimary ? 36 : 28) * scaleUI * (0.45 + 0.55 * p.alpha);
+              const wid = (p.isPrimary ? 14.5 : 11.5) * scaleUI * (0.45 + 0.55 * p.alpha);
+              drawSingleFacetedPetal(p.x, p.y, p.angle, len, wid, p.isPrimary, p.alpha);
+            }
+          }
+        }
+      }
+
+      function drawEclipsed3DOrb() {
+        const R = orbRadius * scaleUI;
+        const e = clamp(eclipseAmt, 0, 1);
+        const bm = BUF_CSS * 0.5;
+
+        const rCut = R * 0.80;
+        const cutEased = easeInOutCubic(e);
+        const cutX = bm + lerp(R * 1.94, R * 0.25, cutEased);
+        const cutY = bm + lerp(-R * 0.20, 0, cutEased);
+
+        orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        orbCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
+
+        const hlX = bm - R * 0.34 - smoothPtrX * 4;
+        const hlY = bm - R * 0.36 - smoothPtrY * 4;
+        const domeG = orbCtx.createRadialGradient(hlX, hlY, R * 0.06, bm, bm, R * 1.06);
+        domeG.addColorStop(0, '#FFFFFF');
+        domeG.addColorStop(0.45, rgbaLerp([255, 251, 240], [255, 255, 255], e));
+        domeG.addColorStop(0.80, rgbaLerp([246, 227, 186], THEME.domeNightMidRgb, e));
+        domeG.addColorStop(1, rgbaLerp([227, 190, 120], THEME.crescentBounceRgb, e));
+
+        orbCtx.fillStyle = domeG;
+        orbCtx.beginPath();
+        orbCtx.arc(bm, bm, R, 0, Math.PI * 2);
+        orbCtx.fill();
+
+        if (e < 0.75) {
+          const ringA = (1 - smoothstep(0.05, 0.75, e)) * 0.48;
+          orbCtx.strokeStyle = `rgba(218, 174, 92, ${ringA.toFixed(3)})`;
+          orbCtx.lineWidth = 1.15 * scaleUI;
+          orbCtx.beginPath();
+          orbCtx.arc(bm, bm, R * 0.72, 0, Math.PI * 2);
+          orbCtx.stroke();
+        }
+
+        orbCtx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        orbCtx.lineWidth = 1.6 * scaleUI;
+        orbCtx.beginPath();
+        orbCtx.arc(bm, bm, R - 1.1 * scaleUI, Math.PI * 0.88, Math.PI * 1.68);
+        orbCtx.stroke();
+
+        if (e > 0.004) {
+          orbCtx.save();
+          orbCtx.globalCompositeOperation = 'destination-out';
+          orbCtx.fillStyle = '#000';
+          orbCtx.beginPath();
+          orbCtx.arc(cutX, cutY, rCut, 0, Math.PI * 2);
+          orbCtx.fill();
+          orbCtx.restore();
+        }
+
+        rimCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        rimCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
+        const rimG = rimCtx.createLinearGradient(bm - R, bm - R, bm + R, bm + R);
+        rimG.addColorStop(0, rgbaLerp([238, 212, 156], THEME.crescentWallTopRgb, e));
+        rimG.addColorStop(0.55, rgbaLerp([202, 150, 62], THEME.crescentWallMidRgb, e));
+        rimG.addColorStop(1, rgbaLerp([146, 96, 24], THEME.crescentWallBotRgb, e));
+        rimCtx.fillStyle = rimG;
+        rimCtx.beginPath();
+        rimCtx.arc(bm, bm, R, 0, Math.PI * 2);
+        rimCtx.fill();
+        if (e > 0.004) {
+          rimCtx.save();
+          rimCtx.globalCompositeOperation = 'destination-out';
+          rimCtx.fillStyle = '#000';
+          rimCtx.beginPath();
+          rimCtx.arc(cutX, cutY, rCut, 0, Math.PI * 2);
+          rimCtx.fill();
+          rimCtx.restore();
+        }
+
+        shdCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        shdCtx.clearRect(0, 0, BUF_CSS, BUF_CSS);
+        shdCtx.fillStyle = rgbaLerp([212, 188, 146], THEME.crescentWallBotRgb, e);
+        shdCtx.beginPath();
+        shdCtx.arc(bm, bm, Math.max(1, R - 1.3 * scaleUI), 0, Math.PI * 2);
+        shdCtx.fill();
+        if (e > 0.004) {
+          shdCtx.save();
+          shdCtx.globalCompositeOperation = 'destination-out';
+          shdCtx.fillStyle = '#000';
+          shdCtx.beginPath();
+          shdCtx.arc(cutX, cutY, rCut + 1.3 * scaleUI, 0, Math.PI * 2);
+          shdCtx.fill();
+          shdCtx.restore();
+        }
+
+        const drawX = orbX - bm;
+        const drawY = cy - bm;
+        const shdOffX = (5.5 - smoothPtrX * 3.5) * scaleUI;
+        const shdOffY = (11.5 - smoothPtrY * 3.5) * scaleUI;
+
+        ctx.save();
+        ctx.shadowColor = rgbaLerp([94, 72, 46], THEME.castNightRgb, skyDark, lerp(0.34, 0.65, skyDark));
+        ctx.shadowBlur = 17 * scaleUI * dpr;
+        ctx.shadowOffsetX = shdOffX * dpr;
+        ctx.shadowOffsetY = shdOffY * dpr;
+        ctx.drawImage(shdBuf, drawX, drawY, BUF_CSS, BUF_CSS);
+        ctx.restore();
+
+        ctx.drawImage(rimBuf, drawX + 3.0 * scaleUI, drawY + 4.8 * scaleUI, BUF_CSS, BUF_CSS);
+        ctx.drawImage(rimBuf, drawX + 1.5 * scaleUI, drawY + 2.4 * scaleUI, BUF_CSS, BUF_CSS);
+
+        ctx.save();
+        ctx.shadowColor = rgbaLerp([255, 224, 140], [255, 255, 255], e, lerp(0.60, 0.74, e));
+        ctx.shadowBlur = lerp(16, 14, e) * scaleUI * dpr;
+        ctx.drawImage(orbBuf, drawX, drawY, BUF_CSS, BUF_CSS);
+        ctx.restore();
+
+        if (absorbPulse > 0.01) {
+          ctx.save();
+          const rg = ctx.createRadialGradient(orbX, cy, R * 0.25, orbX, cy, R * (1.25 + 0.55 * (1 - absorbPulse)));
+          rg.addColorStop(0, `rgba(255, 255, 255, ${(0.55 * absorbPulse).toFixed(3)})`);
+          rg.addColorStop(0.55, `rgba(255, 232, 160, ${(0.32 * absorbPulse).toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(255, 232, 160, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(orbX, cy, R * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function draw3DTurkishStar(x, y, radius, alpha, scaleMult) {
+        if (alpha <= 0.01 || scaleMult <= 0.01) return;
+        const R = radius * scaleMult;
+        const r = R * 0.382;
+        const outer = [];
+        const inner = [];
+
+        for (let k = 0; k < 5; k++) {
+          const ao = Math.PI + (k * Math.PI * 2) / 5;
+          const ai = ao + Math.PI / 5;
+          outer.push([x + Math.cos(ao) * R, y + Math.sin(ao) * R]);
+          inner.push([x + Math.cos(ai) * r, y + Math.sin(ai) * r]);
+        }
+
+        const traceStar = (ox, oy, insetScale = 1) => {
+          ctx.beginPath();
+          for (let k = 0; k < 5; k++) {
+            const pO = outer[k], pI = inner[k];
+            const ox0 = x + (pO[0] - x) * insetScale + ox;
+            const oy0 = y + (pO[1] - y) * insetScale + oy;
+            const ix0 = x + (pI[0] - x) * insetScale + ox;
+            const iy0 = y + (pI[1] - y) * insetScale + oy;
+            if (k === 0) ctx.moveTo(ox0, oy0);
+            else ctx.lineTo(ox0, oy0);
+            ctx.lineTo(ix0, iy0);
+          }
+          ctx.closePath();
+        };
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        ctx.save();
+        const cRgb = THEME.castNightRgb;
+        ctx.shadowColor = `rgba(${cRgb[0]},${cRgb[1]},${cRgb[2]},0.65)`;
+        ctx.shadowBlur = 12 * scaleUI * dpr;
+        ctx.shadowOffsetX = (3.5 - smoothPtrX * 2) * scaleUI * dpr;
+        ctx.shadowOffsetY = (7.5 - smoothPtrY * 2) * scaleUI * dpr;
+        traceStar(0, 0, 0.92);
+        ctx.fillStyle = THEME.starWallColor;
+        ctx.fill();
+        ctx.restore();
+
+        traceStar(1.8 * scaleUI, 3.0 * scaleUI, 1);
+        ctx.fillStyle = THEME.starWallColor;
+        ctx.fill();
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+        ctx.shadowBlur = 12 * scaleUI * dpr;
+        traceStar(0, 0, 1);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.restore();
+
+        const lx = -0.5, ly = -0.68, lz = 0.54;
+        const apexZ = R * 0.34;
+        const drawFacet = (p1, p2) => {
+          const ux = p1[0] - x, uy = p1[1] - y, uz = -apexZ;
+          const vx = p2[0] - x, vy = p2[1] - y, vz = -apexZ;
+          let nx = uy * vz - uz * vy;
+          let ny = uz * vx - ux * vz;
+          let nz = ux * vy - uy * vx;
+          if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+          const len = Math.hypot(nx, ny, nz) || 1;
+          const ndotl = clamp((nx * lx + ny * ly + nz * lz) / len, 0, 1);
+          const shade = 0.48 + 0.52 * ndotl;
+          const rC = Math.round(lerp(234, 255, shade));
+          const gC = Math.round(lerp(238, 255, shade));
+          const bC = Math.round(lerp(244, 255, shade));
+
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(p1[0], p1[1]);
+          ctx.lineTo(p2[0], p2[1]);
+          ctx.closePath();
+          ctx.fillStyle = `rgb(${rC},${gC},${bC})`;
+          ctx.fill();
+        };
+
+        for (let k = 0; k < 5; k++) {
+          drawFacet(inner[(k + 4) % 5], outer[k]);
+          drawFacet(outer[k], inner[k]);
+        }
+
+        ctx.restore();
+      }
+
+      function strokeSmoothTrail(pts) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        if (pts.length === 2) {
+          ctx.lineTo(pts[1].x, pts[1].y);
+        } else {
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+            const my = (pts[i].y + pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x, last.y);
+        }
+      }
+
+      function drawHeroShards() {
+        const warmShift = mode === 'toDay' ? smoothstep(0.30, 0.62, animT) : 0;
+
+        for (let k = 0; k < 5; k++) {
+          const h = heroShards[k];
+          if (h.alpha <= 0.02) continue;
+
+          if (h.trail.length >= 2) {
+            const first = h.trail[0];
+            const last = h.trail[h.trail.length - 1];
+            const lg = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
+            lg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, 0));
+            lg.addColorStop(0.55, rgbaLerp(THEME.streakCoreRgb, [255, 240, 198], warmShift, 0.66 * h.alpha));
+            lg.addColorStop(1, `rgba(255, 255, 255, ${(0.98 * h.alpha).toFixed(3)})`);
+
+            ctx.save();
+            strokeSmoothTrail(h.trail);
+            ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, 0.30 * h.alpha);
+            ctx.lineWidth = 4.6 * scaleUI;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            ctx.strokeStyle = lg;
+            ctx.lineWidth = 2.0 * scaleUI;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const sz = 25 * scaleUI;
+          ctx.save();
+          ctx.globalAlpha = h.alpha;
+          ctx.drawImage(spHero, h.x - sz * 0.5, h.y - sz * 0.5, sz, sz);
+          ctx.restore();
+        }
+
+        if (starPulse > 0.01) {
+          const r = lerp(8, 54, 1 - starPulse) * scaleUI;
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.84 * starPulse).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.8, 2.6 * starPulse * scaleUI);
+          ctx.beginPath();
+          ctx.arc(starRestX, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const rayL = (24 + 30 * starPulse) * scaleUI;
+          const lgH = ctx.createLinearGradient(starRestX - rayL, cy, starRestX + rayL, cy);
+          lgH.addColorStop(0, 'rgba(255,255,255,0)');
+          lgH.addColorStop(0.5, `rgba(255,255,255,${(0.95 * starPulse).toFixed(3)})`);
+          lgH.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = lgH;
+          ctx.lineWidth = 1.8 * scaleUI;
+          ctx.beginPath();
+          ctx.moveTo(starRestX - rayL, cy);
+          ctx.lineTo(starRestX + rayL, cy);
+          ctx.stroke();
+
+          const lgV = ctx.createLinearGradient(starRestX, cy - rayL, starRestX, cy + rayL);
+          lgV.addColorStop(0, 'rgba(255,255,255,0)');
+          lgV.addColorStop(0.5, `rgba(255,255,255,${(0.95 * starPulse).toFixed(3)})`);
+          lgV.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = lgV;
+          ctx.beginPath();
+          ctx.moveTo(starRestX, cy - rayL);
+          ctx.lineTo(starRestX, cy + rayL);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function updateAndDrawParticles(dt) {
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.life += dt;
+          if (sp.life >= sp.maxLife) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          const u = sp.life / sp.maxLife;
+          sp.px = sp.x;
+          sp.py = sp.y;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vx *= Math.pow(0.92, dt * 60);
+          sp.vy *= Math.pow(0.92, dt * 60);
+
+          const a = (1 - u) * 0.94;
+          ctx.save();
+          ctx.strokeStyle = `rgba(254, 234, 168, ${a.toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.8, 1.9 * (1 - u) * scaleUI);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sp.x, sp.y);
+          ctx.lineTo(sp.x - (sp.x - sp.px) * 2.6, sp.y - (sp.y - sp.py) * 2.6);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (mode === 'day') return;
+
+        const warmShift = mode === 'toDay' ? smoothstep(0.32, 0.70, animT) : 0;
+        const { ox, oy } = getOverscan();
+        const wrapW = W + ox * 2;
+        const wrapH = H + oy * 2;
+
+        for (let i = 0; i < FIREFLY_COUNT; i++) {
+          const f = fireflies[i];
+          const twinkle = clamp(
+            0.62 +
+              0.24 * Math.sin(clockSec * f.tw1 + f.phase) +
+              0.14 * Math.sin(clockSec * f.tw2 + f.phase * 1.7),
+            0.28,
+            1.0
+          );
+
+          if (mode === 'toNight' && f.inFlight) {
+            const u = clamp((animT - f.delay) / f.flightDur, 0, 1);
+            const u2 = u * u, u3 = u2 * u;
+            const h00 = 2 * u3 - 3 * u2 + 1;
+            const h10 = u3 - 2 * u2 + u;
+            const h01 = -2 * u3 + 3 * u2;
+            const h11 = u3 - u2;
+            f.x = h00 * f.sx + h10 * f.m0x + h01 * f.tx + h11 * f.m1x;
+            f.y = h00 * f.sy + h10 * f.m0y + h01 * f.ty + h11 * f.m1y;
+
+            const dh00 = 6 * u2 - 6 * u;
+            const dh10 = 3 * u2 - 4 * u + 1;
+            const dh01 = -6 * u2 + 6 * u;
+            const dh11 = 3 * u2 - 2 * u;
+            f.vx = (dh00 * f.sx + dh10 * f.m0x + dh01 * f.tx + dh11 * f.m1x) / f.flightDur;
+            f.vy = (dh00 * f.sy + dh10 * f.m0y + dh01 * f.ty + dh11 * f.m1y) / f.flightDur;
+
+            f.trail.push({ x: f.x, y: f.y });
+            if (f.trail.length > 5) f.trail.shift();
+
+            f.alpha = lerp(f.startAlpha, twinkle, smoothstep(0, 0.16, u));
+            if (u >= 1) {
+              f.inFlight = false;
+              f.trail.length = 0;
+            }
+          } else if (mode === 'toDay' && f.inFlight) {
+            const u = clamp((animT - f.delay) / f.flightDur, 0, 1);
+            const eu = easeInOutCubic(u);
+            const r = f.r0 * Math.pow(1 - eu, 1.32);
+            const th = f.th0 + f.swirlTurn * Math.pow(u, 1.24);
+
+            f.x = orbX + Math.cos(th) * r;
+            f.y = cy + Math.sin(th) * r;
+
+            f.trail.push({ x: f.x, y: f.y });
+            if (f.trail.length > 16) f.trail.shift();
+
+            const vanish = 1 - smoothstep(0.84, 1.0, u);
+            f.alpha = f.startAlpha * vanish;
+            if (u >= 1) {
+              f.alpha = 0;
+              f.inFlight = false;
+              f.trail.length = 0;
+            }
+          } else if (mode === 'night' || mode === 'toNight') {
+            const flow = sampleFireflyFlow(f.x, f.y, clockSec, f.depth);
+            f.heading += Math.sin(clockSec * f.turnFreq + f.turnPhase) * 0.40 * dt;
+            f.vx = flow.vx + Math.cos(f.heading) * f.personalSpeed;
+            f.vy = flow.vy + Math.sin(f.heading) * f.personalSpeed;
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+
+            if (f.x < -ox || f.x > W + ox) f.x = (((f.x + ox) % wrapW) + wrapW) % wrapW - ox;
+            if (f.y < -oy || f.y > H + oy) f.y = (((f.y + oy) % wrapH) + wrapH) % wrapH - oy;
+            f.alpha = twinkle;
+          } else {
+            f.alpha = 0;
+          }
+
+          if (f.alpha <= 0.02 || f.x < -42 || f.x > W + 42 || f.y < -42 || f.y > H + 42) continue;
+
+          if (f.inFlight && f.trail.length >= 2) {
+            const first = f.trail[0];
+            const last = f.trail[f.trail.length - 1];
+            const distSq = (last.x - first.x) ** 2 + (last.y - first.y) ** 2;
+            if (distSq > 6) {
+              const tg = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
+              tg.addColorStop(0, rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, 0));
+              tg.addColorStop(0.55, f.accent
+                ? rgbaLerp(THEME.streakOuterRgb, [253, 218, 138], warmShift, f.alpha * (mode === 'toDay' ? 0.56 : 0.34))
+                : rgbaLerp(THEME.streakCoreRgb, [255, 248, 232], warmShift, f.alpha * (mode === 'toDay' ? 0.58 : 0.36)));
+              tg.addColorStop(1, f.accent
+                ? rgbaLerp(THEME.streakCoreRgb, [255, 236, 178], warmShift, f.alpha * (mode === 'toDay' ? 0.94 : 0.68))
+                : `rgba(255, 255, 255, ${(f.alpha * (mode === 'toDay' ? 0.96 : 0.70)).toFixed(3)})`);
+
+              ctx.save();
+              strokeSmoothTrail(f.trail);
+              ctx.lineCap = 'round';
+              if (mode === 'toDay') {
+                ctx.strokeStyle = rgbaLerp(THEME.streakOuterRgb, [253, 214, 132], warmShift, f.alpha * 0.22);
+                ctx.lineWidth = 3.8 * scaleUI;
+                ctx.stroke();
+              }
+              ctx.strokeStyle = tg;
+              ctx.lineWidth = (mode === 'toDay' ? 1.85 : 1.15) * scaleUI;
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          const drawSize = f.size * scaleUI * (0.93 + 0.13 * twinkle);
+          const half = drawSize * 0.5;
+          ctx.save();
+          ctx.globalAlpha = f.alpha;
+          ctx.drawImage(f.sprite, f.x - half, f.y - half, drawSize, drawSize);
+          ctx.restore();
+        }
+      }
+
+      let lastTs = null;
+      function frame(ts) {
+        const dt = lastTs === null ? 0.016 : clamp((ts - lastTs) / 1000, 0, 0.045);
+        lastTs = ts;
+        clockSec += dt;
+
+        const ptrLerp = 1 - Math.exp(-7 * dt);
+        smoothPtrX = lerp(smoothPtrX, ptrX, ptrLerp);
+        smoothPtrY = lerp(smoothPtrY, ptrY, ptrLerp);
+
+        if (mode === 'day') {
+          orbX = rightX;
+          orbRadius = DAY_ORB_R;
+          eclipseAmt = 0;
+          skyDark = 0;
+          starSolid = 0;
+          starPulse = 0;
+          absorbPulse = 0;
+          rosetteRot += dt * 0.06;
+          for (let i = 0; i < PETAL_COUNT; i++) {
+            petals[i].detached = false;
+            petals[i].bloom = 1;
+          }
+          for (let k = 0; k < 5; k++) heroShards[k].alpha = 0;
+        } else if (mode === 'night') {
+          orbX = leftX;
+          orbRadius = NIGHT_ORB_R;
+          eclipseAmt = 1;
+          skyDark = 1;
+          starSolid = 1;
+          starPulse = Math.max(0, starPulse - dt * 2.4);
+          absorbPulse = 0;
+          for (let k = 0; k < 5; k++) heroShards[k].alpha = 0;
+        } else if (mode === 'toNight') {
+          animT += dt;
+
+          const uMove = easeInOutCubic(clamp((animT - 0.03) / 0.82, 0, 1));
+          orbX = lerp(orbStartX, leftX, uMove);
+          orbRadius = lerp(orbStartRadius, NIGHT_ORB_R, uMove);
+
+          rosetteRot += dt * (1.85 * (1 - smoothstep(0, 0.35, animT)));
+
+          const uEcl = clamp((animT - 0.25) / 0.60, 0, 1);
+          eclipseAmt = lerp(eclipseStart, 1, easeInOutCubic(uEcl));
+
+          skyDark = lerp(skyStart, 1, smoothstep(0.10, 0.88, animT));
+
+          for (let i = 0; i < PETAL_COUNT; i++) {
+            const p = petals[i];
+            if (animT < p.detachDelay) {
+              const a = p.baseAngle + rosetteRot;
+              const rootR = (p.isPrimary ? 28 : 26) * scaleUI;
+              p.x = orbX + Math.cos(a) * rootR;
+              p.y = cy + Math.sin(a) * rootR;
+              p.angle = a;
+            } else {
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              const drag = Math.pow(0.955, dt * 60);
+              p.vx *= drag;
+              p.vy *= drag;
+              p.angle += p.angVel * dt;
+              p.alpha = p.startBloom * clamp(1 - (animT - p.detachDelay) / 0.56, 0, 1);
+
+              if (p.alpha > 0.28 && Math.random() < 0.48 && sparks.length < 96) {
+                sparks.push({
+                  x: p.x, y: p.y, px: p.x, py: p.y,
+                  vx: p.vx * 0.28 + (Math.random() - 0.5) * 62,
+                  vy: p.vy * 0.28 + (Math.random() - 0.5) * 62,
+                  life: 0,
+                  maxLife: 0.22 + Math.random() * 0.22,
+                });
+              }
+            }
+          }
+
+          for (let k = 0; k < 5; k++) {
+            const h = heroShards[k];
+            if (animT < 0.68) {
+              const u1 = easeOutCubic(clamp(animT / 0.68, 0, 1));
+              h.x = lerp(h.sx, h.peakX, u1);
+              h.y = lerp(h.sy, h.peakY, u1);
+              h.alpha = smoothstep(0, 0.10, animT);
+            } else if (animT <= 1.06) {
+              const u2 = easeInOutCubic(clamp((animT - 0.68) / 0.38, 0, 1));
+              const inv = 1 - u2;
+              const destX = starRestX + Math.cos(h.vertexAngle) * 10 * scaleUI * (1 - u2);
+              const destY = cy + Math.sin(h.vertexAngle) * 10 * scaleUI * (1 - u2);
+              h.x = inv * inv * h.peakX + 2 * inv * u2 * h.ctrlX + u2 * u2 * destX;
+              h.y = inv * inv * h.peakY + 2 * inv * u2 * h.ctrlY + u2 * u2 * destY;
+              h.alpha = 1 - smoothstep(0.88, 1.0, u2);
+            } else {
+              h.alpha = 0;
+            }
+            if (h.alpha > 0.02) {
+              h.trail.push({ x: h.x, y: h.y });
+              if (h.trail.length > 10) h.trail.shift();
+            }
+          }
+
+          if (animT >= 1.01) {
+            const uLock = clamp((animT - 1.01) / 0.17, 0, 1);
+            starSolid = smoothstep(0, 0.28, uLock);
+            starPulse = Math.pow(1 - uLock, 1.6);
+          } else {
+            starSolid = starStart * (1 - smoothstep(0, 0.12, animT));
+            starPulse = 0;
+          }
+
+          if (animT >= DUR_TO_NIGHT) {
+            mode = 'night';
+            orbX = leftX;
+            orbRadius = NIGHT_ORB_R;
+            eclipseAmt = 1;
+            skyDark = 1;
+            starSolid = 1;
+          }
+        } else if (mode === 'toDay') {
+          animT += dt;
+
+          const uMove = easeInOutCubic(clamp((animT - 0.04) / 0.72, 0, 1));
+          orbX = lerp(orbStartX, rightX, uMove);
+          orbRadius = lerp(orbStartRadius, DAY_ORB_R, uMove);
+          rosetteRot += dt * (0.48 * (1 - smoothstep(0.45, 1.12, animT)) + 0.06);
+
+          starSolid = starStart * (1 - smoothstep(0, 0.10, animT));
+          for (let k = 0; k < 5; k++) {
+            const h = heroShards[k];
+            const uArc = clamp(animT / 0.60, 0, 1);
+            if (uArc < 1) {
+              const eu = easeInOutCubic(uArc);
+              const r = h.orbitR * (1 + 0.36 * Math.sin(uArc * Math.PI)) * (1 - eu);
+              const th = h.orbitTh + uArc * Math.PI * 2.45;
+              h.x = orbX + Math.cos(th) * r;
+              h.y = cy + Math.sin(th) * r;
+              h.alpha = smoothstep(0, 0.07, uArc) * (1 - smoothstep(0.84, 1.0, uArc));
+              h.trail.push({ x: h.x, y: h.y });
+              if (h.trail.length > 13) h.trail.shift();
+            } else {
+              h.alpha = 0;
+            }
+          }
+
+          const uAbs = clamp((animT - 0.46) / 0.36, 0, 1);
+          absorbPulse = Math.sin(uAbs * Math.PI);
+
+          const uRefill = clamp((animT - 0.44) / 0.48, 0, 1);
+          eclipseAmt = lerp(eclipseStart, 0, easeInOutCubic(uRefill));
+
+          skyDark = lerp(skyStart, 0, smoothstep(0.46, 1.10, animT));
+
+          for (let i = 0; i < PETAL_COUNT; i++) {
+            const p = petals[i];
+            const uB = clamp((animT - p.rebloomDelay) / 0.32, 0, 1);
+            p.bloom = uB <= 0 ? 0 : easeOutBack(uB);
+          }
+
+          if (animT >= DUR_TO_DAY) {
+            mode = 'day';
+            orbX = rightX;
+            orbRadius = DAY_ORB_R;
+            eclipseAmt = 0;
+            skyDark = 0;
+            starSolid = 0;
+            absorbPulse = 0;
+          }
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        drawSeamlessSurface();
+        drawNeumorphicGroove();
+        updateAndDrawParticles(dt);
+        drawAttachedAndFlyingPetals();
+        drawEclipsed3DOrb();
+
+        if (starSolid > 0.01) {
+          const lockScale = mode === 'toNight'
+            ? easeOutBack(clamp((animT - 1.01) / 0.19, 0, 1))
+            : lerp(0.75, 1.0, starSolid);
+          draw3DTurkishStar(starRestX, cy, 27 * scaleUI, starSolid, lockScale);
+        }
+
+        drawHeroShards();
+
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        ptrX = clamp((e.clientX / Math.max(1, W) - 0.5) * 2, -1, 1);
+        ptrY = clamp((e.clientY / Math.max(1, H) - 0.5) * 2, -1, 1);
+      });
+      window.addEventListener('pointerleave', () => { ptrX = 0; ptrY = 0; });
+      canvas.addEventListener('click', toggle);
+      hitbox.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+      window.addEventListener('keydown', (e) => {
+        if ((e.code === 'Space' || e.code === 'Enter') && document.activeElement !== hitbox) {
+          e.preventDefault();
+          toggle();
+        }
+      });
+      window.addEventListener('resize', () => {
+        const wasDay = mode === 'day';
+        const wasNight = mode === 'night';
+        resize();
+        if (wasDay) orbX = rightX;
+        else if (wasNight) orbX = leftX;
+      });
+
+      resize();
+      orbX = rightX;
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
