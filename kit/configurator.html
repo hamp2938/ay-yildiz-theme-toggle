@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light" data-al-tutulma="al">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Al Tutulma — Seçim Özgü Entegrasyon Stüdyosu</title>
+  <style>
+    :root {
+      --bg-center: #FAF7F2;
+      --bg-edge: #EDE5D8;
+      --surface: rgba(255, 253, 249, 0.78);
+      --surface-strong: rgba(255, 255, 255, 0.92);
+      --border: rgba(118, 94, 68, 0.16);
+      --text: #1E1712;
+      --muted: #6C5D50;
+      --accent: #B31222;
+      --accent-soft: rgba(179, 18, 34, 0.10);
+      --code-bg: #181415;
+      --code-text: #F4EDE6;
+      --shadow: 0 20px 50px rgba(72, 48, 28, 0.09);
+      --custom-center: #0D5E46;
+      --custom-mid: #07382A;
+      --custom-edge: #02140F;
+      --custom-accent: #7BF2C8;
+    }
+
+    html[data-theme="dark"][data-al-tutulma="al"] {
+      --bg-center: #8B0B17;
+      --bg-edge: #290105;
+      --surface: rgba(54, 4, 10, 0.62);
+      --surface-strong: rgba(70, 6, 14, 0.78);
+      --border: rgba(255, 198, 204, 0.16);
+      --text: #FFF7F5;
+      --muted: #E3B8BC;
+      --accent: #FF949E;
+      --accent-soft: rgba(255, 148, 158, 0.16);
+      --code-bg: rgba(22, 1, 4, 0.84);
+      --shadow: 0 24px 60px rgba(18, 0, 3, 0.48);
+    }
+
+    html[data-theme="dark"][data-al-tutulma="bordo"] {
+      --bg-center: #58071B;
+      --bg-edge: #110106;
+      --surface: rgba(34, 3, 12, 0.66);
+      --surface-strong: rgba(48, 5, 18, 0.80);
+      --border: rgba(242, 178, 200, 0.16);
+      --text: #FFF6F9;
+      --muted: #DFB5C4;
+      --accent: #F2A3BE;
+      --accent-soft: rgba(242, 163, 190, 0.16);
+      --code-bg: rgba(14, 1, 6, 0.86);
+      --shadow: 0 24px 60px rgba(10, 0, 4, 0.52);
+    }
+
+    html[data-theme="dark"][data-al-tutulma="lacivert"] {
+      --bg-center: #0E234B;
+      --bg-edge: #02050D;
+      --surface: rgba(7, 16, 38, 0.68);
+      --surface-strong: rgba(11, 24, 54, 0.82);
+      --border: rgba(164, 204, 255, 0.16);
+      --text: #F2F7FF;
+      --muted: #A9C2E2;
+      --accent: #8EC2FF;
+      --accent-soft: rgba(142, 194, 255, 0.16);
+      --code-bg: rgba(2, 6, 16, 0.86);
+      --shadow: 0 24px 60px rgba(1, 3, 10, 0.56);
+    }
+
+    html[data-theme="dark"][data-al-tutulma="ozel"] {
+      --bg-center: var(--custom-center);
+      --bg-edge: var(--custom-edge);
+      --surface: rgba(8, 16, 18, 0.56);
+      --surface-strong: rgba(12, 24, 28, 0.76);
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #F4FAF8;
+      --muted: rgba(232, 244, 240, 0.76);
+      --accent: var(--custom-accent);
+      --accent-soft: rgba(255, 255, 255, 0.13);
+      --code-bg: rgba(5, 11, 13, 0.86);
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 50% 18%, var(--bg-center) 0%, var(--bg-edge) 100%);
+      transition: background 0.75s ease, color 0.45s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 2;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ghost-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ghost-btn:hover {
+      border-color: var(--accent);
+      background: var(--surface-strong);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      transition: background 0.45s ease, border-color 0.45s ease;
+    }
+
+    .section {
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section:last-child {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+
+    .label-row label,
+    .section-title {
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hint-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+    }
+
+    .pill:hover {
+      border-color: var(--accent);
+    }
+
+    .pill[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .custom-colors {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .custom-colors.open {
+      display: grid;
+    }
+
+    .color-field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 550;
+    }
+
+    .color-field input[type="color"] {
+      width: 34px;
+      height: 26px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 520px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .check-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-chip input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .slider-wrap {
+      margin-top: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Right side: Live Preview Stage & Code Output */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .preview-card {
+      position: relative;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      box-shadow: var(--shadow);
+      overflow: visible;
+      transition: background 0.65s ease, color 0.45s ease, border-color 0.45s ease;
+    }
+
+    /* Scoped target styling when target="#scoped-card" is selected */
+    .preview-card[data-theme="dark"][data-al-tutulma="al"] {
+      background: radial-gradient(circle at 50% 35%, #A90C1B 0%, #380207 100%);
+      color: #FFF7F5;
+      border-color: rgba(255, 198, 204, 0.22);
+    }
+    .preview-card[data-theme="dark"][data-al-tutulma="bordo"] {
+      background: radial-gradient(circle at 50% 35%, #6A0820 0%, #160108 100%);
+      color: #FFF6F9;
+      border-color: rgba(242, 178, 200, 0.22);
+    }
+    .preview-card[data-theme="dark"][data-al-tutulma="lacivert"] {
+      background: radial-gradient(circle at 50% 35%, #102A5C 0%, #030712 100%);
+      color: #F2F7FF;
+      border-color: rgba(164, 204, 255, 0.22);
+    }
+    .preview-card[data-theme="dark"][data-al-tutulma="ozel"] {
+      background: radial-gradient(circle at 50% 35%, var(--custom-center) 0%, var(--custom-edge) 100%);
+      color: #F4FAF8;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      opacity: 0.84;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .stage {
+      min-height: 184px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 28px 20px;
+    }
+
+    .stage-caption {
+      font-size: 12.5px;
+      opacity: 0.72;
+      text-align: center;
+    }
+
+    .code-panel {
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 8px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: rgba(244, 237, 230, 0.65);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: rgba(255, 255, 255, 0.13);
+      color: #FFFFFF;
+    }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.09);
+      color: #FFFFFF;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    pre.code-body {
+      margin: 0;
+      padding: 15px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+      color: #F6EFE8;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Al Tutulma — Seçim Özgü Entegrasyon Stüdyosu</h1>
+        <p>Görünüm, hız, parçacık ve hedef alanı seçin; sitenize uygun kodu tek tıkla kopyalayın.</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="ghost-btn" id="btn-reset">Varsayılana Sıfırla</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Controls -->
+      <section class="panel" aria-label="Özelleştirme seçenekleri">
+        <div class="section">
+          <div class="label-row">
+            <span class="section-title">Gece Teması</span>
+            <span class="hint-val" id="val-theme">al</span>
+          </div>
+          <div class="pills" data-group="theme">
+            <button type="button" class="pill" data-value="al" aria-pressed="true">
+              <span class="swatch" style="background:#C80D1D"></span>Al Bayrak
+            </button>
+            <button type="button" class="pill" data-value="bordo" aria-pressed="false">
+              <span class="swatch" style="background:#7C0924"></span>Bordo
+            </button>
+            <button type="button" class="pill" data-value="lacivert" aria-pressed="false">
+              <span class="swatch" style="background:#0E2654"></span>Lacivert-Siyah
+            </button>
+            <button type="button" class="pill" data-value="ozel" aria-pressed="false">
+              <span class="swatch" id="swatch-ozel" style="background:#0D5E46"></span>Özel Renk
+            </button>
+          </div>
+          <div class="custom-colors" id="custom-colors">
+            <label class="color-field">
+              <span>Gece Rengi</span>
+              <input type="color" id="inp-night-center" value="#0D5E46" />
+            </label>
+            <label class="color-field">
+              <span>Işık Vurgusu</span>
+              <input type="color" id="inp-accent" value="#7BF2C8" />
+            </label>
+          </div>
+        </div>
+
+        <div class="section two-col">
+          <div>
+            <div class="label-row">
+              <span class="section-title">Boyut</span>
+              <span class="hint-val" id="val-size">md</span>
+            </div>
+            <div class="pills" data-group="size">
+              <button type="button" class="pill" data-value="xs" aria-pressed="false">XS</button>
+              <button type="button" class="pill" data-value="sm" aria-pressed="false">SM</button>
+              <button type="button" class="pill" data-value="md" aria-pressed="true">MD</button>
+              <button type="button" class="pill" data-value="lg" aria-pressed="false">LG</button>
+            </div>
+          </div>
+          <div>
+            <div class="label-row">
+              <span class="section-title">Geçiş Hızı</span>
+              <span class="hint-val" id="val-speed">normal</span>
+            </div>
+            <div class="pills" data-group="speed">
+              <button type="button" class="pill" data-value="slow" aria-pressed="false">Yavaş</button>
+              <button type="button" class="pill" data-value="normal" aria-pressed="true">Normal</button>
+              <button type="button" class="pill" data-value="fast" aria-pressed="false">Hızlı</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section two-col">
+          <div>
+            <div class="label-row">
+              <span class="section-title">Parçacık Alanı</span>
+              <span class="hint-val" id="val-ambient">fullscreen</span>
+            </div>
+            <div class="pills" data-group="ambient">
+              <button type="button" class="pill" data-value="fullscreen" aria-pressed="true">Tam Ekran</button>
+              <button type="button" class="pill" data-value="contained" aria-pressed="false">Kapsül</button>
+              <button type="button" class="pill" data-value="none" aria-pressed="false">Kapalı</button>
+            </div>
+          </div>
+          <div>
+            <div class="label-row">
+              <span class="section-title">Hilal Dönüşü</span>
+              <span class="hint-val" id="val-spin">opposite</span>
+            </div>
+            <div class="pills" data-group="spin">
+              <button type="button" class="pill" data-value="opposite" aria-pressed="true">Ters 180°</button>
+              <button type="button" class="pill" data-value="classic" aria-pressed="false">Klasik</button>
+              <button type="button" class="pill" data-value="none" aria-pressed="false">Sabit</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="label-row">
+            <span class="section-title">Efekt & Davranış Seçenekleri</span>
+          </div>
+          <div class="checks">
+            <label class="check-chip">
+              <span>Sıvı Işık Dolumu</span>
+              <input type="checkbox" id="chk-fluid" checked />
+            </label>
+            <label class="check-chip">
+              <span>Gece Yıldızları</span>
+              <input type="checkbox" id="chk-stars" checked />
+            </label>
+            <label class="check-chip">
+              <span>Yaprak Kopuşu</span>
+              <input type="checkbox" id="chk-petals" checked />
+            </label>
+            <label class="check-chip">
+              <span>Hafıza (localStorage)</span>
+              <input type="checkbox" id="chk-persist" />
+            </label>
+          </div>
+          <div class="slider-wrap" id="star-count-wrap">
+            <div class="label-row" style="margin-bottom:0">
+              <label for="inp-star-count">Yıldız Yoğunluğu</label>
+              <span class="hint-val" id="val-star-count">60</span>
+            </div>
+            <input type="range" id="inp-star-count" min="12" max="120" step="6" value="60" />
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="label-row">
+            <span class="section-title">Hedef Kapsam (target)</span>
+            <span class="hint-val" id="val-target">document</span>
+          </div>
+          <div class="pills" data-group="target">
+            <button type="button" class="pill" data-value="document" aria-pressed="true">Tüm Sayfa</button>
+            <button type="button" class="pill" data-value="#scoped-card" aria-pressed="false">Sadece Önizleme Kartı</button>
+            <button type="button" class="pill" data-value="none" aria-pressed="false">Yalnızca Olay</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Live Preview + Generated Code -->
+      <section class="right-stack">
+        <div class="preview-card" id="scoped-card">
+          <div class="preview-bar">
+            <span>Canlı Önizleme</span>
+            <span class="status-badge">
+              <span class="status-dot"></span>
+              <span id="live-status">Gündüz · Al Bayrak</span>
+            </span>
+          </div>
+          <div class="stage">
+            <al-tutulma-toggle
+              id="live-toggle"
+              theme="al"
+              size="md"
+              ambient="fullscreen"
+              speed="normal"
+              spin="opposite"
+              target="document"
+            ></al-tutulma-toggle>
+            <div class="stage-caption" id="stage-caption">
+              Geçişi görmek için tuşa tıklayın veya <strong>Space</strong> tuşuna basın.
+            </div>
+          </div>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-head">
+            <div class="tabs" role="tablist" aria-label="Kod formatı">
+              <button type="button" class="tab-btn" role="tab" data-tab="html" aria-selected="true">HTML</button>
+              <button type="button" class="tab-btn" role="tab" data-tab="react" aria-selected="false">React</button>
+              <button type="button" class="tab-btn" role="tab" data-tab="vue" aria-selected="false">Vue</button>
+            </div>
+            <button type="button" class="copy-btn" id="btn-copy">Kodu Kopyala</button>
+          </div>
+          <pre class="code-body" id="code-output"></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="./al-tutulma-toggle.global.js"></script>
+  <script>
+    (function () {
+      const DEFAULTS = {
+        theme: 'al',
+        size: 'md',
+        speed: 'normal',
+        ambient: 'fullscreen',
+        spin: 'opposite',
+        fluid: true,
+        stars: true,
+        starCount: 60,
+        petals: true,
+        persist: false,
+        target: 'document',
+        nightCenter: '#0D5E46',
+        accentHex: '#7BF2C8',
+      };
+
+      const state = { ...DEFAULTS };
+      let activeTab = 'html';
+
+      const toggleEl = document.getElementById('live-toggle');
+      const scopedCard = document.getElementById('scoped-card');
+      const customBox = document.getElementById('custom-colors');
+      const inpCenter = document.getElementById('inp-night-center');
+      const inpAccent = document.getElementById('inp-accent');
+      const swatchOzel = document.getElementById('swatch-ozel');
+      const chkFluid = document.getElementById('chk-fluid');
+      const chkStars = document.getElementById('chk-stars');
+      const chkPetals = document.getElementById('chk-petals');
+      const chkPersist = document.getElementById('chk-persist');
+      const inpStarCount = document.getElementById('inp-star-count');
+      const starCountWrap = document.getElementById('star-count-wrap');
+      const codeOutput = document.getElementById('code-output');
+      const liveStatus = document.getElementById('live-status');
+      const stageCaption = document.getElementById('stage-caption');
+      const btnCopy = document.getElementById('btn-copy');
+      const btnReset = document.getElementById('btn-reset');
+
+      function hexScale(hex, factor) {
+        const c = hex.replace('#', '');
+        const r = Math.max(0, Math.min(255, Math.round(parseInt(c.slice(0, 2), 16) * factor)));
+        const g = Math.max(0, Math.min(255, Math.round(parseInt(c.slice(2, 4), 16) * factor)));
+        const b = Math.max(0, Math.min(255, Math.round(parseInt(c.slice(4, 6), 16) * factor)));
+        return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('');
+      }
+
+      function syncCustomTheme() {
+        swatchOzel.style.background = state.nightCenter;
+        const edge = hexScale(state.nightCenter, 0.22);
+        const mid = hexScale(state.nightCenter, 0.56);
+        document.documentElement.style.setProperty('--custom-center', state.nightCenter);
+        document.documentElement.style.setProperty('--custom-mid', mid);
+        document.documentElement.style.setProperty('--custom-edge', edge);
+        document.documentElement.style.setProperty('--custom-accent', state.accentHex);
+
+        if (window.AlTutulma && typeof window.AlTutulma.registerTheme === 'function') {
+          window.AlTutulma.registerTheme('ozel', {
+            label: 'Özel Gece',
+            nightCenter: state.nightCenter,
+            accentHex: state.accentHex,
+          });
+        }
+      }
+
+      function updateStatusText() {
+        const themes = (window.AlTutulma && window.AlTutulma.AL_TUTULMA_THEMES) || {};
+        const label = (themes[state.theme] && themes[state.theme].label) || state.theme;
+        const modeLabel = toggleEl.mode === 'dark' ? 'Gece' : 'Gündüz';
+        liveStatus.textContent = `${modeLabel} · ${label}`;
+      }
+
+      function resetOtherTargets(nextTarget) {
+        if (nextTarget !== 'document') {
+          document.documentElement.dataset.theme = 'light';
+          document.documentElement.classList.remove('dark');
+        }
+        if (nextTarget !== '#scoped-card') {
+          delete scopedCard.dataset.theme;
+          delete scopedCard.dataset.alTutulma;
+          scopedCard.classList.remove('dark');
+        }
+      }
+
+      function applyStateToElement() {
+        syncCustomTheme();
+        customBox.classList.toggle('open', state.theme === 'ozel');
+        starCountWrap.style.opacity = state.stars ? '1' : '0.45';
+        inpStarCount.disabled = !state.stars;
+
+        resetOtherTargets(state.target);
+
+        toggleEl.setAttribute('theme', state.theme);
+        toggleEl.setAttribute('size', state.size);
+        toggleEl.setAttribute('speed', state.speed);
+        toggleEl.setAttribute('ambient', state.ambient);
+        toggleEl.setAttribute('spin', state.spin);
+        toggleEl.setAttribute('fluid', state.fluid ? 'true' : 'false');
+        toggleEl.setAttribute('stars', state.stars ? 'true' : 'false');
+        toggleEl.setAttribute('star-count', String(state.starCount));
+        toggleEl.setAttribute('petals', state.petals ? 'true' : 'false');
+        if (state.persist) toggleEl.setAttribute('persist', 'true');
+        else toggleEl.removeAttribute('persist');
+        toggleEl.setAttribute('target', state.target);
+
+        document.getElementById('val-theme').textContent = state.theme;
+        document.getElementById('val-size').textContent = state.size;
+        document.getElementById('val-speed').textContent = state.speed;
+        document.getElementById('val-ambient').textContent = state.ambient;
+        document.getElementById('val-spin').textContent = state.spin;
+        document.getElementById('val-star-count').textContent = String(state.starCount);
+        document.getElementById('val-target').textContent = state.target;
+
+        if (state.target === '#scoped-card') {
+          stageCaption.innerHTML = 'Kapsamlı hedef aktif: Yalnızca <strong>bu kart</strong> gece/gündüz değişir.';
+        } else if (state.target === 'none') {
+          stageCaption.innerHTML = 'Yalnızca <code>theme-change</code> olayı tetiklenir; sayfa rengine dokunulmaz.';
+        } else {
+          stageCaption.innerHTML = 'Geçişi görmek için tuşa tıklayın veya <strong>Space</strong> tuşuna basın.';
+        }
+
+        updateStatusText();
+        renderCode();
+      }
+
+      function renderCode() {
+        const isCustom = state.theme === 'ozel';
+
+        if (activeTab === 'html') {
+          const attrs = [`theme="${state.theme}"`];
+          if (state.size !== 'sm') attrs.push(`size="${state.size}"`);
+          if (state.speed !== 'normal') attrs.push(`speed="${state.speed}"`);
+          if (state.ambient !== 'fullscreen') attrs.push(`ambient="${state.ambient}"`);
+          if (state.spin !== 'opposite') attrs.push(`spin="${state.spin}"`);
+          if (!state.fluid) attrs.push(`fluid="false"`);
+          if (!state.stars) attrs.push(`stars="false"`);
+          else if (state.starCount !== 60) attrs.push(`star-count="${state.starCount}"`);
+          if (!state.petals) attrs.push(`petals="false"`);
+          if (state.target !== 'none') attrs.push(`target="${state.target}"`);
+          if (state.persist) attrs.push(`persist="true"`);
+
+          const lines = [
+            `<script src="./kit/al-tutulma-toggle.global.js"><` + `/script>`,
+          ];
+          if (isCustom) {
+            lines.push(
+              `<script>`,
+              `  window.AlTutulma.registerTheme('ozel', {`,
+              `    label: 'Özel Gece',`,
+              `    nightCenter: '${state.nightCenter}',`,
+              `    accentHex: '${state.accentHex}',`,
+              `  });`,
+              `<` + `/script>`
+            );
+          }
+          lines.push(
+            '',
+            `<al-tutulma-toggle`,
+            ...attrs.map((a) => `  ${a}`),
+            `></al-tutulma-toggle>`
+          );
+          codeOutput.textContent = lines.join('\n');
+          return;
+        }
+
+        if (activeTab === 'react') {
+          const props = [`theme="${state.theme}"`];
+          if (isCustom) {
+            props.push(`customTheme={{ nightCenter: '${state.nightCenter}', accentHex: '${state.accentHex}' }}`);
+          }
+          if (state.size !== 'sm') props.push(`size="${state.size}"`);
+          if (state.speed !== 'normal') props.push(`speed="${state.speed}"`);
+          if (state.ambient !== 'fullscreen') props.push(`ambient="${state.ambient}"`);
+          if (state.spin !== 'opposite') props.push(`spin="${state.spin}"`);
+          if (!state.fluid) props.push(`fluid={false}`);
+          if (!state.stars) props.push(`stars={false}`);
+          else if (state.starCount !== 60) props.push(`starCount={${state.starCount}}`);
+          if (!state.petals) props.push(`petals={false}`);
+          if (state.target !== 'none') props.push(`target="${state.target}"`);
+          if (state.persist) props.push(`persist`);
+          props.push(`onChange={({ mode }) => console.log(mode)}`);
+
+          codeOutput.textContent = [
+            `import { AlTutulmaToggle } from 'al-tutulma-toggle/react';`,
+            '',
+            `<AlTutulmaToggle`,
+            ...props.map((p) => `  ${p}`),
+            `/>`,
+          ].join('\n');
+          return;
+        }
+
+        // Vue 3
+        const vAttrs = [`theme="${state.theme}"`];
+        if (state.size !== 'sm') vAttrs.push(`size="${state.size}"`);
+        if (state.speed !== 'normal') vAttrs.push(`speed="${state.speed}"`);
+        if (state.ambient !== 'fullscreen') vAttrs.push(`ambient="${state.ambient}"`);
+        if (state.spin !== 'opposite') vAttrs.push(`spin="${state.spin}"`);
+        if (!state.fluid) vAttrs.push(`fluid="false"`);
+        if (!state.stars) vAttrs.push(`stars="false"`);
+        else if (state.starCount !== 60) vAttrs.push(`star-count="${state.starCount}"`);
+        if (!state.petals) vAttrs.push(`petals="false"`);
+        if (state.target !== 'none') vAttrs.push(`target="${state.target}"`);
+        if (state.persist) vAttrs.push(`persist="true"`);
+
+        const scriptLines = isCustom
+          ? [
+              `import { registerTheme } from 'al-tutulma-toggle';`,
+              `registerTheme('ozel', { nightCenter: '${state.nightCenter}', accentHex: '${state.accentHex}' });`,
+            ]
+          : [`import 'al-tutulma-toggle';`];
+
+        codeOutput.textContent = [
+          `<script setup>`,
+          ...scriptLines,
+          `<` + `/script>`,
+          '',
+          `<template>`,
+          `  <al-tutulma-toggle`,
+          ...vAttrs.map((a) => `    ${a}`),
+          `    @theme-change="onThemeChange"`,
+          `  />`,
+          `</template>`,
+        ].join('\n');
+      }
+
+      document.querySelectorAll('.pills[data-group]').forEach((group) => {
+        const key = group.dataset.group;
+        group.addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn) return;
+          group.querySelectorAll('.pill').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+          btn.setAttribute('aria-pressed', 'true');
+          state[key] = btn.dataset.value;
+          applyStateToElement();
+        });
+      });
+
+      inpCenter.addEventListener('input', () => {
+        state.nightCenter = inpCenter.value;
+        applyStateToElement();
+      });
+      inpAccent.addEventListener('input', () => {
+        state.accentHex = inpAccent.value;
+        applyStateToElement();
+      });
+      chkFluid.addEventListener('change', () => {
+        state.fluid = chkFluid.checked;
+        applyStateToElement();
+      });
+      chkStars.addEventListener('change', () => {
+        state.stars = chkStars.checked;
+        applyStateToElement();
+      });
+      chkPetals.addEventListener('change', () => {
+        state.petals = chkPetals.checked;
+        applyStateToElement();
+      });
+      chkPersist.addEventListener('change', () => {
+        state.persist = chkPersist.checked;
+        applyStateToElement();
+      });
+      inpStarCount.addEventListener('input', () => {
+        state.starCount = Number(inpStarCount.value);
+        applyStateToElement();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.setAttribute('aria-selected', 'false'));
+          btn.setAttribute('aria-selected', 'true');
+          activeTab = btn.dataset.tab;
+          renderCode();
+        });
+      });
+
+      btnCopy.addEventListener('click', async () => {
+        const text = codeOutput.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        btnCopy.textContent = 'Kopyalandı ✓';
+        setTimeout(() => { btnCopy.textContent = 'Kodu Kopyala'; }, 1600);
+      });
+
+      btnReset.addEventListener('click', () => {
+        Object.assign(state, DEFAULTS);
+        document.querySelectorAll('.pills[data-group]').forEach((group) => {
+          const key = group.dataset.group;
+          group.querySelectorAll('.pill').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.value === state[key]));
+          });
+        });
+        inpCenter.value = state.nightCenter;
+        inpAccent.value = state.accentHex;
+        chkFluid.checked = state.fluid;
+        chkStars.checked = state.stars;
+        chkPetals.checked = state.petals;
+        chkPersist.checked = state.persist;
+        inpStarCount.value = String(state.starCount);
+        applyStateToElement();
+      });
+
+      toggleEl.addEventListener('theme-change', () => {
+        updateStatusText();
+      });
+
+      applyStateToElement();
+    })();
+  </script>
+</body>
+</html>
